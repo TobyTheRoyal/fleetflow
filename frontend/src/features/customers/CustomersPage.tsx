@@ -1,34 +1,52 @@
+import { useI18n } from '@/lib/i18n'
 import { ResourcePage } from '@/components/shared/ResourcePage'
 import { ResourceForm } from '@/components/shared/ResourceForm'
 import { Field } from '@/components/shared/Field'
 import { customerSchema } from '@/types/api'
 import { z } from 'zod'
 const validation = z.object({
-  name: z.string().trim().min(1, 'Company name is required.').max(200),
-  contactName: z.string().trim().min(1, 'Contact name is required.').max(150),
-  email: z.email('Enter a valid email address.').max(254),
-  phone: z.string().trim().max(40),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Company name is required.')
+    .max(200, 'Use at most 200 characters.'),
+  contactName: z
+    .string()
+    .trim()
+    .min(1, 'Contact name is required.')
+    .max(150, 'Use at most 150 characters.'),
+  email: z
+    .email('Enter a valid email address.')
+    .max(254, 'Use at most 254 characters.'),
+  phone: z.string().trim().max(40, 'Use at most 40 characters.'),
 })
 export function CustomersPage() {
+  const { t } = useI18n()
   return (
     <ResourcePage
       resource="customers"
-      title="Customers"
-      singular="customer"
-      description="The companies and contacts behind every shipment."
+      title={t('Customers', 'Kunden')}
+      singular={t('customer', 'Kunden')}
+      description={t(
+        'The companies and contacts behind every shipment.',
+        'Unternehmen und Ansprechpartner für Ihre Sendungen.',
+      )}
       schema={customerSchema}
       columns={[
-        { label: 'Company', render: (c) => <strong>{c.name}</strong> },
-        { label: 'Contact', render: (c) => c.contactName },
         {
-          label: 'Email',
+          label: t('Company', 'Unternehmen'),
+          render: (c) => <strong>{c.name}</strong>,
+        },
+        { label: t('Contact', 'Kontakt'), render: (c) => c.contactName },
+        {
+          label: t('Email', 'E-Mail'),
           render: (c) => (
             <a className="table-link" href={`mailto:${c.email}`}>
               {c.email}
             </a>
           ),
         },
-        { label: 'Phone', render: (c) => c.phone || '—' },
+        { label: t('Phone', 'Telefon'), render: (c) => c.phone || '—' },
       ]}
       renderForm={(_, close, setBusy) => (
         <ResourceForm
@@ -43,7 +61,10 @@ export function CustomersPage() {
         >
           {({ register, formState: { errors } }) => (
             <>
-              <Field label="Company name" error={errors.name?.message}>
+              <Field
+                label={t('Company name', 'Firmenname')}
+                error={errors.name?.message}
+              >
                 <input
                   className="control"
                   maxLength={200}
@@ -51,7 +72,10 @@ export function CustomersPage() {
                   {...register('name')}
                 />
               </Field>
-              <Field label="Contact name" error={errors.contactName?.message}>
+              <Field
+                label={t('Contact name', 'Ansprechpartner')}
+                error={errors.contactName?.message}
+              >
                 <input
                   className="control"
                   maxLength={150}
@@ -59,7 +83,7 @@ export function CustomersPage() {
                   {...register('contactName')}
                 />
               </Field>
-              <Field label="Email" error={errors.email?.message}>
+              <Field label={t('Email', 'E-Mail')} error={errors.email?.message}>
                 <input
                   className="control"
                   type="email"
@@ -68,7 +92,10 @@ export function CustomersPage() {
                   {...register('email')}
                 />
               </Field>
-              <Field label="Phone (optional)" error={errors.phone?.message}>
+              <Field
+                label={t('Phone (optional)', 'Telefon (optional)')}
+                error={errors.phone?.message}
+              >
                 <input
                   className="control"
                   type="tel"

@@ -1,3 +1,6 @@
+import styles from '@/components/shared/Directory.module.css'
+import { useI18n } from '@/lib/i18n'
+import { number } from '@/lib/dates'
 import { useCanManage } from '@/features/auth/context'
 import { useState, useRef, type ReactNode } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
@@ -34,7 +37,9 @@ export function ResourcePage<T extends { id: string }>({
   ) => ReactNode
   editable?: boolean
 }) {
+  const { t } = useI18n()
   const canManage = useCanManage()
+  const addLabel = t(`Add ${singular}`, `${singular} hinzufügen`)
   editable = editable && canManage
   const { page, pageSize, change } = usePaging()
   const query = useQuery({
@@ -53,7 +58,7 @@ export function ResourcePage<T extends { id: string }>({
   return (
     <>
       <PageHeader
-        eyebrow="YOUR LOGISTICS NETWORK"
+        eyebrow={t('YOUR LOGISTICS NETWORK', 'STAMMDATEN')}
         title={title}
         description={description}
         action={
@@ -65,7 +70,7 @@ export function ResourcePage<T extends { id: string }>({
               }}
             >
               <Plus size={17} />
-              Add {singular}
+              {addLabel}
             </Button>
           )
         }
@@ -76,16 +81,21 @@ export function ResourcePage<T extends { id: string }>({
       <section className="panel">
         <div className="panel-heading">
           <div>
-            <h2>{title} directory</h2>
+            <h2>{t(`${title} directory`, `Alle ${title}`)}</h2>
             <p>
               {query.data
-                ? `${query.data.totalCount} records`
-                : 'Your operational resources'}
+                ? query.data.totalCount === 1
+                  ? t('1 record', '1 Eintrag')
+                  : t(
+                      `${number.format(query.data.totalCount)} records`,
+                      `${number.format(query.data.totalCount)} Einträge`,
+                    )
+                : t('Your operational resources', 'Ihre Stammdaten')}
             </p>
           </div>
           {query.isFetching && !query.isPending && (
             <span className="field-hint" role="status">
-              Updating…
+              {t('Updating…', 'Wird aktualisiert…')}
             </span>
           )}
         </div>
@@ -93,34 +103,45 @@ export function ResourcePage<T extends { id: string }>({
           <Skeleton />
         ) : query.data && query.data.items.length > 0 ? (
           <div
-            className="table-scroll"
+            className={`table-scroll ${styles.scroll}`}
             tabIndex={0}
             role="region"
-            aria-label={`${title} table`}
+            aria-label={t(`${title} table`, `Tabelle für ${title}`)}
           >
-            <table className="data-table">
-              <thead>
-                <tr>
+            <table role="table" className={`data-table ${styles.table}`}>
+              <thead role="rowgroup">
+                <tr role="row">
                   {columns.map((c) => (
-                    <th key={c.label} scope="col">
+                    <th role="columnheader" key={c.label} scope="col">
                       {c.label}
                     </th>
                   ))}
                   {editable && (
-                    <th scope="col">
-                      <span className="sr-only">Actions</span>
+                    <th role="columnheader" scope="col">
+                      <span className="sr-only">
+                        {t('Actions', 'Aktionen')}
+                      </span>
                     </th>
                   )}
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {query.data.items.map((item) => (
-                  <tr key={item.id}>
-                    {columns.map((c) => (
-                      <td key={c.label}>{c.render(item)}</td>
+                  <tr role="row" key={item.id}>
+                    {columns.map((c, index) => (
+                      <td role="cell" key={c.label}>
+                        {index > 0 && (
+                          <span
+                            className={styles.mobileLabel}
+                            data-label={c.label}
+                            aria-hidden="true"
+                          />
+                        )}
+                        {c.render(item)}
+                      </td>
                     ))}
                     {editable && (
-                      <td className="text-right">
+                      <td role="cell" className="text-right">
                         <Button
                           variant="outline"
                           size="sm"
@@ -130,7 +151,7 @@ export function ResourcePage<T extends { id: string }>({
                           }}
                         >
                           <Pencil size={14} />
-                          Edit
+                          {t('Edit', 'Bearbeiten')}
                         </Button>
                       </td>
                     )}
@@ -144,19 +165,36 @@ export function ResourcePage<T extends { id: string }>({
             <EmptyState
               title={
                 query.data.totalCount > 0
-                  ? `No ${title.toLowerCase()} on this page`
-                  : `No ${title.toLowerCase()} here yet`
+                  ? t(
+                      `No ${title.toLowerCase()} on this page`,
+                      `Keine ${title} auf dieser Seite`,
+                    )
+                  : t(
+                      `No ${title.toLowerCase()} here yet`,
+                      `Noch keine ${title} vorhanden`,
+                    )
               }
               description={
                 query.data.totalCount > 0
-                  ? 'Results may have changed. Return to the first page to continue.'
-                  : `Add a ${singular} to start building your logistics network.`
+                  ? t(
+                      'Results may have changed. Return to the first page to continue.',
+                      'Die Ergebnisse haben sich möglicherweise geändert. Wechseln Sie zur ersten Seite.',
+                    )
+                  : canManage
+                    ? t(
+                        `Add a ${singular} to start building your logistics network.`,
+                        'Legen Sie den ersten Eintrag für Ihre Disposition an.',
+                      )
+                    : t(
+                        'New records will appear here.',
+                        'Neue Einträge erscheinen hier.',
+                      )
               }
               action={
                 <>
                   {query.data.totalCount > 0 ? (
                     <Button onClick={() => change({ page: 1 })}>
-                      Go to first page
+                      {t('Go to first page', 'Zur ersten Seite')}
                     </Button>
                   ) : canManage ? (
                     <Button
@@ -165,7 +203,7 @@ export function ResourcePage<T extends { id: string }>({
                         setEditor({})
                       }}
                     >
-                      Add {singular}
+                      {addLabel}
                     </Button>
                   ) : null}
                 </>
@@ -191,8 +229,15 @@ export function ResourcePage<T extends { id: string }>({
           onOpenChange={(open) => {
             if (!open) setEditor(null)
           }}
-          title={`${editor.item ? 'Edit' : 'Add'} ${singular}`}
-          description={`Manage ${singular} details for your FleetFlow workspace.`}
+          title={
+            editor.item
+              ? t(`Edit ${singular}`, `${singular} bearbeiten`)
+              : addLabel
+          }
+          description={t(
+            `Manage ${singular} details for your FleetFlow workspace.`,
+            'Pflegen Sie hier die Stammdaten für Ihre Disposition.',
+          )}
           busy={busy}
           returnFocusTo={trigger}
         >

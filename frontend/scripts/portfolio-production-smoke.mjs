@@ -10,18 +10,32 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
   try {
     const context = await browser.newContext({
       ignoreHTTPSErrors: true,
+      locale: 'de-AT',
       viewport: { width: 1440, height: 1050 },
     })
     const page = await context.newPage()
     const errors = []
     page.on('pageerror', (error) => errors.push(error.message))
     await page.goto('https://localhost:5443/demo')
+    await expect(
+      page.getByRole('button', { name: 'Demo im Lesemodus öffnen' }),
+    ).toBeEnabled()
+    const english = page.getByRole('button', { name: 'EN – English' })
+    await english.click()
+    await expect(english).toHaveAttribute('aria-pressed', 'true')
+    await english.hover()
+    const selectedColor = await english.evaluate(
+      (button) => getComputedStyle(button).backgroundColor,
+    )
+    await page.mouse.move(0, 0)
+    await expect(english).toHaveCSS('background-color', selectedColor)
     const enter = page.getByRole('button', {
       name: 'Explore Read-Only Demo',
       exact: true,
     })
     await expect(enter).toBeEnabled()
-    if (name === 'chromium' && process.argv.includes('--screenshot'))
+    if (name === 'chromium' && process.argv.includes('--screenshot')) {
+      await page.evaluate(() => document.fonts.ready.then(() => undefined))
       await page.screenshot({
         path: fileURLToPath(
           new URL(
@@ -31,6 +45,7 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
         ),
         fullPage: true,
       })
+    }
     await enter.click()
     await expect(page.getByLabel('Temporary demo session')).toBeVisible()
     await expect(page.getByText('Connected', { exact: true })).toBeVisible()

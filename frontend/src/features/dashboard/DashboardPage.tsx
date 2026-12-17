@@ -6,20 +6,22 @@ import {
   ArrowUpRight,
   CheckCircle2,
   Clock3,
+  CalendarDays,
   Package,
   Plus,
   Truck,
   AlertTriangle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { PageHeader } from '@/components/shared/PageHeader'
+import { useI18n } from '@/lib/i18n'
+import { ShipmentFlow } from './ShipmentFlow'
 import { EmptyState, ErrorNotice, Skeleton } from '@/components/shared/Feedback'
 import { ShipmentTable } from '@/features/shipments/ShipmentTable'
 import { request } from '@/lib/api'
 import { dashboardSchema, shipmentSchema, pageSchema } from '@/types/api'
 import { formatDate, number } from '@/lib/dates'
-import { statusLabel } from '@/lib/status'
 export function DashboardPage() {
+  const { t } = useI18n()
   const canManage = useCanManage()
   const query = useQuery({
     queryKey: ['dashboard'],
@@ -39,64 +41,63 @@ export function DashboardPage() {
   const metrics = data
     ? [
         {
-          label: 'Total shipments',
+          label: t('Total shipments', 'Sendungen gesamt'),
           count: data.totalNonCancelledShipments,
-          note: 'Excluding cancelled · browse all',
+          note: t('Excluding cancellations', 'Ohne Stornierungen'),
           icon: Package,
           to: '/shipments',
           tone: 'blue',
         },
         {
-          label: 'In transit',
+          label: t('In transit', 'Unterwegs'),
           count: data.inTransitShipments,
-          note: 'Currently on the road',
+          note: t('Currently on the road', 'Im Transport'),
           icon: Truck,
           to: '/shipments?status=InTransit',
           tone: 'teal',
         },
         {
-          label: 'Overdue',
+          label: t('Overdue', 'Überfällig'),
           count: data.overdueShipments,
-          note: 'Past the delivery deadline',
+          note: t('Past the delivery deadline', 'Lieferfrist überschritten'),
           icon: AlertTriangle,
           to: '/shipments?deadline=Overdue',
           tone: 'amber',
         },
         {
-          label: 'Due within 24 hours',
+          label: t('Due within 24 hours', 'Binnen 24 Std. fällig'),
           count: data.dueSoonShipments,
-          note: 'Upcoming delivery deadlines',
+          note: t('Upcoming delivery deadlines', 'Anstehende Lieferfristen'),
           icon: Clock3,
           to: '/shipments?deadline=DueSoon',
           tone: 'violet',
         },
       ]
     : []
-  const stages = data
-    ? [
-        { status: 'Draft' as const, count: data.draftShipments },
-        { status: 'Planned' as const, count: data.plannedShipments },
-        { status: 'InTransit' as const, count: data.inTransitShipments },
-        { status: 'Delivered' as const, count: data.deliveredShipments },
-      ]
-    : []
   return (
     <>
-      <PageHeader
-        eyebrow="YOUR OPERATIONS, AT A GLANCE"
-        title="Operations overview"
-        description="Keep your shipments moving and your delivery priorities in focus."
-        action={
-          canManage && (
+      <header className="dashboard-hero">
+        <div className="dashboard-copy">
+          <h1>{t('Operations overview', 'Betriebsübersicht')}</h1>
+          {data && (
+            <p>
+              <CalendarDays size={17} />
+              {query.isFetching
+                ? t('Refreshing operations…', 'Daten werden aktualisiert…')
+                : t('As of', 'Stand')}{' '}
+              {formatDate(data.asOfUtc)} · {t('Vienna time', 'Wiener Zeit')}
+            </p>
+          )}
+          {canManage && (
             <Button asChild>
               <Link to="/shipments/new">
-                <Plus size={17} />
-                New shipment
+                <Plus size={19} />
+                {t('New shipment', 'Neue Sendung')}
               </Link>
             </Button>
-          )
-        }
-      />
+          )}
+        </div>
+      </header>
       {query.isError && (
         <ErrorNotice error={query.error} retry={() => void query.refetch()} />
       )}
@@ -107,89 +108,42 @@ export function DashboardPage() {
       ) : (
         data && (
           <>
-            <div className="section-meta">
-              <span className="live-label">
-                <span className="health-dot" />
-                {query.isFetching
-                  ? 'Refreshing operations'
-                  : 'Database-backed overview'}
-              </span>
-              <span>As of {formatDate(data.asOfUtc)} · Europe/Vienna</span>
-            </div>
             <div className="kpi-grid">
               {metrics.map(({ label, count, note, icon: Icon, to, tone }) => (
-                <Link key={label} to={to} className={`kpi-card kpi-${tone}`}>
-                  <div className="flex items-center justify-between">
+                <Link key={to} to={to} className={`kpi-card kpi-${tone}`}>
+                  <div className="kpi-title">
                     <span className="kpi-icon">
-                      <Icon size={19} />
+                      <Icon size={21} />
                     </span>
-                    <ArrowUpRight size={15} className="text-slate-400" />
+                    <p className="kpi-label">{label}</p>
+                    <ArrowUpRight size={17} />
                   </div>
-                  <p className="kpi-label">{label}</p>
                   <p className="kpi-number">{number.format(count)}</p>
                   <p className="kpi-note">{note}</p>
                 </Link>
               ))}
             </div>
             <div className="dashboard-secondary">
-              <section className="panel flow-panel">
-                <div className="panel-heading">
-                  <div>
-                    <h2>Shipment flow</h2>
-                    <p>A snapshot of your non-cancelled shipments</p>
-                  </div>
-                  <CheckCircle2 size={20} className="text-slate-400" />
-                </div>
-                <div className="flow-stages">
-                  {stages.map((stage) => (
-                    <Link
-                      key={stage.status}
-                      to={`/shipments?status=${stage.status}`}
-                    >
-                      <span
-                        className={`flow-stage-dot status-${stage.status.toLowerCase()}`}
-                      />
-                      <span>{statusLabel[stage.status]}</span>
-                      <strong>{stage.count}</strong>
-                    </Link>
-                  ))}
-                </div>
-                <div
-                  className="distribution-bar"
-                  aria-label="Shipment status distribution"
-                >
-                  {stages
-                    .filter((s) => s.count > 0)
-                    .map((stage) => (
-                      <div
-                        key={stage.status}
-                        className={`distribution-${stage.status.toLowerCase()}`}
-                        style={{
-                          width: `${(stage.count / Math.max(data.totalNonCancelledShipments, 1)) * 100}%`,
-                        }}
-                        title={`${statusLabel[stage.status]}: ${stage.count}`}
-                      />
-                    ))}
-                </div>
-                <p className="panel-footnote">
-                  Delivered shipments are included in the total. Cancelled
-                  shipments are excluded.
-                </p>
-              </section>
+              <ShipmentFlow data={data} />
               <section className="panel attention-panel">
                 <div className="panel-heading">
                   <div>
                     <h2 className="flex items-center gap-2">
-                      <AlertTriangle size={17} className="text-amber-600" />
-                      Needs attention
+                      <AlertTriangle size={17} className="text-orange-700" />
+                      {t('Needs attention', 'Handlungsbedarf')}
                     </h2>
-                    <p>Overdue deliveries that need a closer look</p>
+                    <p>
+                      {t(
+                        'Overdue deliveries that need a closer look',
+                        'Überfällige Lieferungen prüfen',
+                      )}
+                    </p>
                   </div>
                   <Link
                     className="text-button"
                     to="/shipments?deadline=Overdue"
                   >
-                    View all
+                    {t('View all', 'Alle anzeigen')}
                     <ArrowRight size={14} />
                   </Link>
                 </div>
@@ -205,13 +159,20 @@ export function DashboardPage() {
                 ) : urgent.data.items.length === 0 ? (
                   <div className="attention-empty">
                     <CheckCircle2 size={19} />
-                    <p>No overdue deliveries. You’re up to date.</p>
+                    <p>
+                      {t(
+                        'No overdue deliveries. You’re up to date.',
+                        'Keine überfälligen Lieferungen.',
+                      )}
+                    </p>
                   </div>
                 ) : (
                   <div className="attention-list">
                     {urgent.data.items.map((s) => (
                       <Link key={s.id} to={`/shipments/${s.id}`}>
-                        <span className="attention-mark" />
+                        <span className="attention-mark">
+                          <Clock3 size={18} />
+                        </span>
                         <div>
                           <strong>{s.shipmentNumber}</strong>
                           <span>
@@ -231,11 +192,16 @@ export function DashboardPage() {
             <section className="panel">
               <div className="panel-heading">
                 <div>
-                  <h2>Recent shipments</h2>
-                  <p>Your most recently created shipments</p>
+                  <h2>{t('Recent shipments', 'Letzte Sendungen')}</h2>
+                  <p>
+                    {t(
+                      'Your most recently created shipments',
+                      'Zuletzt erstellte Sendungen',
+                    )}
+                  </p>
                 </div>
                 <Link className="text-button" to="/shipments">
-                  All shipments
+                  {t('All shipments', 'Alle Sendungen')}
                   <ArrowRight size={15} />
                 </Link>
               </div>
@@ -247,12 +213,17 @@ export function DashboardPage() {
                 />
               ) : (
                 <EmptyState
-                  title="Your operation starts here"
-                  description="Create your first shipment to see its progress and delivery priorities."
+                  title={t('Your operation starts here', 'Ihre erste Sendung')}
+                  description={t(
+                    'Create your first shipment to see its progress and delivery priorities.',
+                    'Erstellen Sie eine Sendung, um den Fortschritt und die nächsten Liefertermine zu sehen.',
+                  )}
                   action={
                     canManage && (
                       <Button asChild>
-                        <Link to="/shipments/new">Create shipment</Link>
+                        <Link to="/shipments/new">
+                          {t('Create shipment', 'Sendung erstellen')}
+                        </Link>
                       </Button>
                     )
                   }

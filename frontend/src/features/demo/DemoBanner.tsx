@@ -1,3 +1,5 @@
+import { useI18n } from '@/lib/i18n'
+import { Clock3, Eye, Truck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useSession } from '@/features/auth/context'
@@ -5,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { ErrorNotice } from '@/components/shared/Feedback'
 export function DemoBanner() {
+  const { t } = useI18n()
   const { user, logout } = useSession()
   const [now, setNow] = useState(() => Date.now())
   const [confirm, setConfirm] = useState(false)
@@ -25,33 +28,52 @@ export function DemoBanner() {
   return (
     <>
       <aside
-        className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950"
-        aria-label="Temporary demo session"
+        className="demo-banner"
+        aria-label={t('Temporary demo session', 'Temporäre Demo-Sitzung')}
       >
-        <div>
-          <strong>
-            {user.role === 'Viewer'
-              ? 'Read-only demo'
-              : 'Isolated dispatcher sandbox'}
-          </strong>
-          <p className="mt-1">
-            Fictional data only ·{' '}
-            <span aria-label="Remaining session time">
-              {Math.floor(remaining / 60)}:
-              {String(remaining % 60).padStart(2, '0')}
-            </span>{' '}
-            remaining · Changes are temporary.
-          </p>
-        </div>
-        <Button variant="outline" onClick={() => setConfirm(true)}>
-          End demo
-        </Button>
+        <strong>
+          {user.role === 'Viewer' ? (
+            <>
+              <Eye size={18} />
+              {t('Read-only demo', 'Demo im Lesemodus')}
+            </>
+          ) : (
+            <>
+              <Truck size={18} />
+              {t('Isolated dispatcher sandbox', 'Private Disponenten-Demo')}
+            </>
+          )}
+        </strong>
+        <span className="demo-reminder">
+          {t(
+            'Fictional data only · Changes are temporary.',
+            'Nur fiktive Daten · Änderungen sind vorübergehend.',
+          )}
+        </span>
+        <span
+          className="demo-timer"
+          aria-label={t('Remaining session time', 'Verbleibende Sitzungszeit')}
+        >
+          <Clock3 size={16} />
+          {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}{' '}
+          {t('remaining', 'übrig')}
+        </span>
+        <button
+          type="button"
+          className="text-button"
+          onClick={() => setConfirm(true)}
+        >
+          {t('End demo', 'Demo beenden')}
+        </button>
       </aside>
       <Dialog
         open={confirm}
         onOpenChange={setConfirm}
-        title="End this demo?"
-        description="Your session will be revoked. Local edits will be discarded and this sandbox will be reset before reuse."
+        title={t('End this demo?', 'Demo beenden?')}
+        description={t(
+          'Your session will be revoked. Local edits will be discarded and this sandbox will be reset before reuse.',
+          'Sie werden abgemeldet. Lokale Änderungen gehen verloren. Der Demo-Bereich wird vor der nächsten Nutzung zurückgesetzt.',
+        )}
       >
         <div className="dialog-body">
           {error ? <ErrorNotice error={error} /> : null}
@@ -69,7 +91,12 @@ export function DemoBanner() {
               }
             }}
           >
-            {busy ? 'Ending demo…' : 'End demo and discard edits'}
+            {busy
+              ? t('Ending demo…', 'Demo wird beendet…')
+              : t(
+                  'End demo and discard edits',
+                  'Demo beenden und Änderungen verwerfen',
+                )}
           </Button>
         </div>
       </Dialog>

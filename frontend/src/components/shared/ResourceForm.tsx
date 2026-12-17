@@ -1,3 +1,4 @@
+import { useI18n } from '@/lib/i18n'
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   useForm,
@@ -36,6 +37,7 @@ export function ResourceForm<T, Values extends FieldValues>({
   fields: FieldPath<Values>[]
   codes?: Record<string, FieldPath<Values>[]>
 }) {
+  const { t } = useI18n()
   const form = useForm<Values>({
     resolver: zodResolver(validation),
     defaultValues: defaults,
@@ -56,7 +58,11 @@ export function ResourceForm<T, Values extends FieldValues>({
         setFailure(null)
         try {
           await mutation.mutateAsync(values)
-          toast.success(id ? 'Changes saved' : 'Record created')
+          toast.success(
+            id
+              ? t('Changes saved', 'Änderungen gespeichert')
+              : t('Record created', 'Eintrag erstellt'),
+          )
           close()
         } catch (error) {
           setFailure(error)
@@ -68,10 +74,14 @@ export function ResourceForm<T, Values extends FieldValues>({
       {children(form)}
       <div className="dialog-actions">
         <Button variant="outline" disabled={pending} onClick={close}>
-          Cancel
+          {t('Cancel', 'Abbrechen')}
         </Button>
         <Button type="submit" disabled={pending}>
-          {pending ? 'Saving…' : id ? 'Save changes' : 'Create record'}
+          {pending
+            ? t('Saving…', 'Wird gespeichert…')
+            : id
+              ? t('Save changes', 'Änderungen speichern')
+              : t('Create record', 'Eintrag erstellen')}
         </Button>
       </div>
     </form>

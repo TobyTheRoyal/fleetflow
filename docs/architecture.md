@@ -42,6 +42,12 @@ TanStack Query owns all server state. Lists use server-side filters and bounded 
 
 All schedule inputs and displays use Europe/Vienna. Temporal converts to UTC, rejects ambiguous/nonexistent clock-change times, and preserves unchanged timestamps at their original precision. The API continues to store UTC instants and PostgreSQL decimal weights. Production UI contains no mock data.
 
+### Language and display conventions
+
+`frontend/src/lib/i18n.ts` uses React's `useSyncExternalStore` to share a language preference across mounted components and browser tabs. The first visit follows the browser language. Explicit choices update the document language and persist in local storage when available. Changing the language keeps forms mounted and preserves query keys, filter values and pending edits.
+
+Use `useI18n()` for interface text and the shared formatters for dates and quantities. Keep wire values such as `InTransit` stable. Translate validation issues when rendering them so an open form can change languages. Use server error codes and known system-authored templates for API feedback. Keep user-entered names, addresses, reasons and other business data verbatim.
+
 ## Development and versioning
 
 PostgreSQL and the non-root API run in Docker; Vite runs locally. Published ports bind to loopback. PostgreSQL 18 stores data in a named volume mounted at `/var/lib/postgresql`, following the image's version-specific layout. Identity protects the workspace in Development too; deployment hardening is still incomplete.

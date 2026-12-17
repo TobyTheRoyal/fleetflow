@@ -1,3 +1,4 @@
+import { useI18n } from '@/lib/i18n'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -9,10 +10,17 @@ import { Field } from '@/components/shared/Field'
 import { ErrorNotice } from '@/components/shared/Feedback'
 import { request, resetCsrf } from '@/lib/api'
 const schema = z.object({
-  currentPassword: z.string().min(1).max(128),
-  newPassword: z.string().min(12).max(128),
+  currentPassword: z
+    .string()
+    .min(1, 'Enter your current password.')
+    .max(128, 'Use at most 128 characters.'),
+  newPassword: z
+    .string()
+    .min(12, 'Use at least 12 characters.')
+    .max(128, 'Use at most 128 characters.'),
 })
 export function PasswordDialog({ close }: { close: () => void }) {
+  const { t } = useI18n()
   const [error, setError] = useState<unknown>(null)
   const {
     register,
@@ -27,8 +35,11 @@ export function PasswordDialog({ close }: { close: () => void }) {
       onOpenChange={(open) => {
         if (!open) close()
       }}
-      title="Change password"
-      description="Your current password is required. Other sessions will be signed out."
+      title={t('Change password', 'Passwort ändern')}
+      description={t(
+        'Your current password is required. Other sessions will be signed out.',
+        'Geben Sie Ihr aktuelles Passwort ein. Sie werden in allen anderen Sitzungen abgemeldet.',
+      )}
     >
       <form
         className="dialog-body space-y-5"
@@ -43,7 +54,12 @@ export function PasswordDialog({ close }: { close: () => void }) {
             )
             resetCsrf()
             reset()
-            toast.success('Password changed. Other sessions have been revoked.')
+            toast.success(
+              t(
+                'Password changed. Other sessions have been revoked.',
+                'Passwort geändert. Alle anderen Sitzungen wurden beendet.',
+              ),
+            )
             close()
           } catch (failure) {
             setError(failure)
@@ -52,7 +68,10 @@ export function PasswordDialog({ close }: { close: () => void }) {
         })}
       >
         {error ? <ErrorNotice error={error} /> : null}
-        <Field label="Current password" error={errors.currentPassword?.message}>
+        <Field
+          label={t('Current password', 'Aktuelles Passwort')}
+          error={errors.currentPassword?.message}
+        >
           <input
             className="control"
             type="password"
@@ -61,9 +80,12 @@ export function PasswordDialog({ close }: { close: () => void }) {
           />
         </Field>
         <Field
-          label="New password"
+          label={t('New password', 'Neues Passwort')}
           error={errors.newPassword?.message}
-          hint="12–128 characters, at least 6 distinct characters, uppercase, lowercase, digit and symbol."
+          hint={t(
+            '12–128 characters, at least 6 distinct characters, uppercase, lowercase, digit and symbol.',
+            '12–128 Zeichen, davon mindestens 6 verschiedene. Verwenden Sie Groß- und Kleinbuchstaben, eine Ziffer und ein Sonderzeichen.',
+          )}
         >
           <input
             className="control"
@@ -73,7 +95,9 @@ export function PasswordDialog({ close }: { close: () => void }) {
           />
         </Field>
         <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Saving…' : 'Update password'}
+          {isSubmitting
+            ? t('Saving…', 'Wird gespeichert…')
+            : t('Update password', 'Passwort speichern')}
         </Button>
       </form>
     </Dialog>

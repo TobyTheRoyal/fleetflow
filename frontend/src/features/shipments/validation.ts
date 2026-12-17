@@ -28,7 +28,7 @@ export function shipmentFormSchema(initial?: Shipment) {
       weightKg: z
         .number({ error: 'Enter a valid cargo weight.' })
         .positive('Cargo weight must be greater than zero.')
-        .max(9999999999.99)
+        .max(9999999999.99, 'Cargo weight cannot exceed 9,999,999,999.99 kg.')
         .refine(
           (value) => Math.abs(value * 100 - Math.round(value * 100)) < 0.0001,
           'Use at most two decimal places.',

@@ -1,5 +1,8 @@
+import { errorMessage } from '@/lib/messages'
+import { useStatusLabels } from '@/lib/status'
+import { useI18n } from '@/lib/i18n'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useController, useForm } from 'react-hook-form'
 import type { FieldPath } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useNavigate } from 'react-router-dom'
@@ -26,6 +29,8 @@ import type { Shipment } from '@/types/api'
 import { defaults, payload, shipmentFormSchema } from './validation'
 import type { ShipmentFormValues } from './validation'
 export function ShipmentForm({ initial }: { initial?: Shipment }) {
+  const { t, language } = useI18n()
+  const statusLabel = useStatusLabels()
   const [baseline, setBaseline] = useState(initial)
   const [error, setError] = useState<unknown>(null)
   const [reloading, setReloading] = useState(false)
@@ -43,6 +48,10 @@ export function ShipmentForm({ initial }: { initial?: Shipment }) {
     register,
     formState: { errors, isSubmitting },
   } = form
+  const customerField = useController({
+    control: form.control,
+    name: 'customerId',
+  })
   const planned = baseline?.status === 'Planned'
   const stale = error instanceof ApiError && error.code === 'stale_version'
   const busy = isSubmitting || mutation.isPending
@@ -62,11 +71,7 @@ export function ShipmentForm({ initial }: { initial?: Shipment }) {
       form.reset(defaults(fresh))
       setError(null)
     } catch (failure) {
-      toast.error(
-        failure instanceof Error
-          ? failure.message
-          : 'Could not reload the shipment. Try again.',
-      )
+      toast.error(errorMessage(failure, language))
     } finally {
       setReloading(false)
     }
@@ -82,7 +87,11 @@ export function ShipmentForm({ initial }: { initial?: Shipment }) {
             body: { ...body, version: baseline.version },
           })
         : await mutation.mutateAsync({ action: 'create', body })
-      toast.success(baseline ? 'Shipment updated' : 'Shipment created')
+      toast.success(
+        baseline
+          ? t('Shipment updated', 'Sendung aktualisiert')
+          : t('Shipment created', 'Sendung erstellt'),
+      )
       navigate(`/shipments/${saved.id}`)
     } catch (failure) {
       setError(failure)
@@ -125,25 +134,44 @@ export function ShipmentForm({ initial }: { initial?: Shipment }) {
         className="back-link"
       >
         <ArrowLeft size={15} />
-        {baseline ? 'Back to shipment' : 'Back to shipments'}
+        {baseline
+          ? t('Back to shipment', 'Zurück zur Sendung')
+          : t('Back to shipments', 'Zurück zu den Sendungen')}
       </Link>
       <PageHeader
-        eyebrow="TRANSPORT ORDER"
-        title={baseline ? `Edit ${baseline.shipmentNumber}` : 'Create shipment'}
+        eyebrow={t('TRANSPORT ORDER', 'TRANSPORTAUFTRAG')}
+        title={
+          baseline
+            ? t(
+                `Edit ${baseline.shipmentNumber}`,
+                `${baseline.shipmentNumber} bearbeiten`,
+              )
+            : t('Create shipment', 'Sendung erstellen')
+        }
         description={
           planned
-            ? 'Only the cargo description can change after planning.'
-            : 'Add the customer, route, cargo and schedule for your transport order.'
+            ? t(
+                'Only the cargo description can change after planning.',
+                'Bei einer geplanten Sendung können Sie nur die Beschreibung der Ladung ändern.',
+              )
+            : t(
+                'Add the customer, route, cargo and schedule for your transport order.',
+                'Geben Sie an, für wen, wohin und wann Sie die Ladung transportieren.',
+              )
         }
       />
       {locked ? (
         <div className="panel p-6">
           <p>
-            This shipment is {baseline.status}. Its details can no longer be
-            edited.
+            {t(
+              `This shipment is ${statusLabel[baseline.status].toLowerCase()}. Its details can no longer be edited.`,
+              `Die Sendung hat den Status „${statusLabel[baseline.status]}“ und kann nicht mehr geändert werden.`,
+            )}
           </p>
           <Button className="mt-4" asChild>
-            <Link to={`/shipments/${baseline.id}`}>Return to shipment</Link>
+            <Link to={`/shipments/${baseline.id}`}>
+              {t('Return to shipment', 'Zur Sendung')}
+            </Link>
           </Button>
         </div>
       ) : (
@@ -160,34 +188,45 @@ export function ShipmentForm({ initial }: { initial?: Shipment }) {
             ) : null}
             {planned ? (
               <section className="panel p-6">
-                <h2 className="font-semibold">Planned shipment details</h2>
+                <h2 className="font-semibold">
+                  {t('Planned shipment details', 'Geplante Sendung')}
+                </h2>
                 <p className="mt-2 text-sm text-slate-500">
-                  {baseline.customerName ?? 'Selected customer'} ·{' '}
-                  {baseline.origin.city} → {baseline.destination.city} ·{' '}
+                  {baseline.customerName ??
+                    t('Selected customer', 'Ausgewählter Kunde')}{' '}
+                  · {baseline.origin.city} → {baseline.destination.city} ·{' '}
                   {kilograms(baseline.weightKg)}
                 </p>
                 <p className="mt-2 text-sm text-slate-500">
                   {formatDate(baseline.pickupWindowStartUtc)} →{' '}
                   {formatDate(baseline.deliveryDeadlineUtc)} ({TIME_ZONE})
                 </p>
-                <p className="mt-4 text-xs text-slate-500">
-                  Route, customer, cargo weight and schedule are locked after
-                  planning.
+                <p className="mt-4 text-sm text-slate-600">
+                  {t(
+                    'Route, customer, cargo weight and schedule are locked after planning.',
+                    'Route, Kunde, Gewicht und Zeitplan können nach der Planung nicht mehr geändert werden.',
+                  )}
                 </p>
               </section>
             ) : (
               <>
                 <FormSection
-                  title="Customer"
-                  description="Choose the company requesting this transport."
+                  title={t('Customer', 'Kunde')}
+                  description={t(
+                    'Choose the company requesting this transport.',
+                    'Wählen Sie das Unternehmen aus, das den Transport beauftragt hat.',
+                  )}
                 >
                   <div className="col-span-full">
-                    <Field label="Customer" error={errors.customerId?.message}>
-                      <select className="control" {...register('customerId')}>
+                    <Field
+                      label={t('Customer', 'Kunde')}
+                      error={errors.customerId?.message}
+                    >
+                      <select className="control" {...customerField.field}>
                         <option value="">
                           {customers.isPending
-                            ? 'Loading customers…'
-                            : 'Select a customer'}
+                            ? t('Loading customers…', 'Kunden werden geladen…')
+                            : t('Select a customer', 'Kunden auswählen')}
                         </option>
                         {baseline &&
                           !options.some(
@@ -217,40 +256,58 @@ export function ShipmentForm({ initial }: { initial?: Shipment }) {
                         onClick={() => void customers.fetchNextPage()}
                         disabled={customers.isFetchingNextPage}
                       >
-                        Load more customers
+                        {t('Load more customers', 'Weitere Kunden laden')}
                       </button>
                     )}
                     <Link
                       to="/customers"
                       className="field-hint inline-block mt-2 underline"
                     >
-                      Manage customers
+                      {t('Manage customers', 'Kunden verwalten')}
                     </Link>
                   </div>
                 </FormSection>
                 <FormSection
                   title="Route"
-                  description="Enter complete pickup and delivery addresses."
+                  description={t(
+                    'Enter complete pickup and delivery addresses.',
+                    'Geben Sie die vollständige Abhol- und Lieferadresse ein.',
+                  )}
                 >
                   {(['origin', 'destination'] as const).map((side) => (
                     <div key={side} className="address-group">
                       <h3 className="flex items-center gap-2">
                         <MapPin size={16} />
                         {side === 'origin'
-                          ? 'Pickup address'
-                          : 'Delivery address'}
+                          ? t('Pickup address', 'Abholadresse')
+                          : t('Delivery address', 'Lieferadresse')}
                       </h3>
                       {(
                         [
-                          { key: 'street', label: 'Street and number' },
-                          { key: 'city', label: 'City' },
-                          { key: 'postcode', label: 'Postcode' },
-                          { key: 'countryCode', label: 'Country code' },
+                          {
+                            key: 'street',
+                            label: 'Street and number',
+                            german: 'Straße und Hausnummer',
+                          },
+                          { key: 'city', label: 'City', german: 'Ort' },
+                          {
+                            key: 'postcode',
+                            label: 'Postcode',
+                            german: 'Postleitzahl',
+                          },
+                          {
+                            key: 'countryCode',
+                            label: 'Country code',
+                            german: 'Ländercode',
+                          },
                         ] as const
-                      ).map(({ key, label }) => (
+                      ).map(({ key, label, german }) => (
                         <Field
                           key={key}
-                          label={`${side === 'origin' ? 'Origin' : 'Destination'} ${label.toLowerCase()}`}
+                          label={t(
+                            `${side === 'origin' ? 'Origin' : 'Destination'} ${label.toLowerCase()}`,
+                            `${german} (${side === 'origin' ? 'Abholung' : 'Zustellung'})`,
+                          )}
                           error={errors[side]?.[key]?.message}
                         >
                           <input
@@ -277,12 +334,18 @@ export function ShipmentForm({ initial }: { initial?: Shipment }) {
               </>
             )}
             <FormSection
-              title="Cargo"
-              description="Describe the load and its handling requirements."
+              title={t('Cargo', 'Ladung')}
+              description={t(
+                'Describe the load and its handling requirements.',
+                'Erfassen Sie die Ladung und Hinweise zur Handhabung.',
+              )}
             >
               {!planned && (
                 <>
-                  <Field label="Weight (kg)" error={errors.weightKg?.message}>
+                  <Field
+                    label={t('Weight (kg)', 'Gewicht (kg)')}
+                    error={errors.weightKg?.message}
+                  >
                     <input
                       className="control"
                       type="number"
@@ -293,7 +356,7 @@ export function ShipmentForm({ initial }: { initial?: Shipment }) {
                     />
                   </Field>
                   <Field
-                    label="Pallet count"
+                    label={t('Pallet count', 'Palettenanzahl')}
                     error={errors.palletCount?.message}
                   >
                     <input
@@ -308,28 +371,43 @@ export function ShipmentForm({ initial }: { initial?: Shipment }) {
               )}
               <Field
                 className="col-span-full"
-                label="Cargo description (optional)"
+                label={t(
+                  'Cargo description (optional)',
+                  'Beschreibung der Ladung (optional)',
+                )}
                 error={errors.cargoDescription?.message}
-                hint="Maximum 1,000 characters."
+                hint={t(
+                  'Maximum 1,000 characters.',
+                  'Höchstens 1.000 Zeichen.',
+                )}
               >
                 <textarea
                   className="control textarea"
                   rows={3}
                   maxLength={1000}
-                  placeholder="Describe the goods and any handling notes…"
+                  placeholder={t(
+                    'Describe the goods and any handling notes…',
+                    'Beschreibung der Waren und Hinweise zur Handhabung…',
+                  )}
                   {...register('cargoDescription')}
                 />
               </Field>
             </FormSection>
             {!planned && (
               <FormSection
-                title="Schedule"
-                description={`Enter local times in ${TIME_ZONE}. They are stored as UTC.`}
+                title={t('Schedule', 'Zeitplan')}
+                description={t(
+                  `Enter local times in ${TIME_ZONE}. They are stored as UTC.`,
+                  `Geben Sie die Ortszeit für ${TIME_ZONE} ein. Die Zeiten werden in UTC gespeichert.`,
+                )}
               >
                 <Field
-                  label="Pickup time"
+                  label={t('Pickup time', 'Abholzeit')}
                   error={errors.pickup?.message}
-                  hint="Europe/Vienna (CET/CEST)"
+                  hint={t(
+                    'Europe/Vienna (CET/CEST)',
+                    'Europe/Vienna (MEZ/MESZ)',
+                  )}
                 >
                   <input
                     className="control"
@@ -338,9 +416,12 @@ export function ShipmentForm({ initial }: { initial?: Shipment }) {
                   />
                 </Field>
                 <Field
-                  label="Delivery deadline"
+                  label={t('Delivery deadline', 'Lieferfrist')}
                   error={errors.deadline?.message}
-                  hint="Must be later than pickup · Europe/Vienna"
+                  hint={t(
+                    'Must be later than pickup · Europe/Vienna',
+                    'Muss nach der Abholung liegen · Europe/Vienna',
+                  )}
                 >
                   <input
                     className="control"
@@ -355,7 +436,7 @@ export function ShipmentForm({ initial }: { initial?: Shipment }) {
                 <Link
                   to={baseline ? `/shipments/${baseline.id}` : '/shipments'}
                 >
-                  Cancel
+                  {t('Cancel', 'Abbrechen')}
                 </Link>
               </Button>
               <Button type="submit" disabled={busy || stale || reloading}>
@@ -365,10 +446,10 @@ export function ShipmentForm({ initial }: { initial?: Shipment }) {
                   <Check size={16} />
                 )}
                 {busy
-                  ? 'Saving…'
+                  ? t('Saving…', 'Wird gespeichert…')
                   : baseline
-                    ? 'Save changes'
-                    : 'Create shipment'}
+                    ? t('Save changes', 'Änderungen speichern')
+                    : t('Create shipment', 'Sendung erstellen')}
               </Button>
             </div>
           </div>
@@ -378,23 +459,34 @@ export function ShipmentForm({ initial }: { initial?: Shipment }) {
                 <Package size={24} />
               </span>
               <h2 className="mt-5 font-semibold">
-                {baseline ? 'Keep your team in sync' : 'Ready for dispatch'}
+                {baseline
+                  ? t('Keep your team in sync', 'Zusammenarbeit im Team')
+                  : t('Ready for dispatch', 'Nächste Schritte')}
               </h2>
               <p className="mt-3 text-sm leading-6 text-slate-500">
                 {baseline
-                  ? 'Changes are saved with the shipment version you opened. If another operator updates it, you’ll be asked to reload first.'
-                  : 'New shipments start as Draft. Once saved, assign a driver and vehicle, then plan the transport.'}
+                  ? t(
+                      'Changes are saved with the shipment version you opened. If another operator updates it, you’ll be asked to reload first.',
+                      'Wenn eine andere Person die Sendung in der Zwischenzeit ändert, müssen Sie vor dem Speichern die aktuelle Version laden.',
+                    )
+                  : t(
+                      'New shipments start as Draft. Once saved, assign a driver and vehicle, then plan the transport.',
+                      'Neue Sendungen werden als Entwurf gespeichert. Weisen Sie danach einen Fahrer und ein Fahrzeug zu, um den Transport zu planen.',
+                    )}
               </p>
               <div className="form-note">
                 <CalendarDays size={16} />
                 <span>
-                  All schedule inputs use Europe/Vienna. Delivery times are
-                  displayed in the same zone.
+                  {t(
+                    'All schedule inputs use Europe/Vienna. Delivery times are displayed in the same zone.',
+                    'Alle Zeiten werden in der Zeitzone Europe/Vienna eingegeben und angezeigt.',
+                  )}
                 </span>
               </div>
               {baseline && (
-                <p className="mt-4 text-xs text-slate-400">
-                  Editing version {baseline.version}
+                <p className="mt-4 text-sm text-slate-600">
+                  {t('Editing version', 'Sie bearbeiten Version')}{' '}
+                  {baseline.version}
                 </p>
               )}
             </div>

@@ -1,3 +1,4 @@
+import { useI18n } from '@/lib/i18n'
 import { DemoPage } from '@/features/demo/DemoPage'
 import { ProtectedRoute } from '@/features/auth/session'
 import { LoginPage } from '@/features/auth/LoginForm'
@@ -53,6 +54,7 @@ const VehiclesPage = lazy(() =>
   })),
 )
 export function App() {
+  const { t } = useI18n()
   return (
     <Routes>
       <Route path="demo" element={<DemoPage />} />
@@ -79,11 +81,14 @@ export function App() {
             path="*"
             element={
               <EmptyState
-                title="Page not found"
-                description="This workspace page does not exist. Return to your operations overview."
+                title={t('Page not found', 'Seite nicht gefunden')}
+                description={t(
+                  'This workspace page does not exist. Return to your operations overview.',
+                  'Diese Seite existiert nicht. Kehren Sie zur Übersicht zurück.',
+                )}
                 action={
                   <Button asChild>
-                    <Link to="/">Go to overview</Link>
+                    <Link to="/">{t('Go to overview', 'Zur Übersicht')}</Link>
                   </Button>
                 }
               />

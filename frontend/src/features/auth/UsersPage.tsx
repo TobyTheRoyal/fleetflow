@@ -1,3 +1,6 @@
+import styles from '@/components/shared/Directory.module.css'
+import { useI18n } from '@/lib/i18n'
+import { AvailabilityBadge } from '@/components/shared/StatusBadge'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
@@ -14,11 +17,28 @@ import { Dialog } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { sessionSchema, useSession, type SessionUser } from './context'
 const inputSchema = z.object({
-  email: z.email().max(254),
-  displayName: z.string().trim().min(1).max(150),
+  email: z
+    .email('Enter a valid email address.')
+    .max(254, 'Use at most 254 characters.'),
+  displayName: z
+    .string()
+    .trim()
+    .min(1, 'Display name is required.')
+    .max(150, 'Use at most 150 characters.'),
   role: z.enum(['Admin', 'Dispatcher', 'Viewer']),
-  password: z.string().min(12).max(128),
+  password: z
+    .string()
+    .min(12, 'Use at least 12 characters.')
+    .max(128, 'Use at most 128 characters.'),
 })
+function useRoleLabels() {
+  const { t } = useI18n()
+  return {
+    Viewer: t('Viewer', 'Leser'),
+    Dispatcher: t('Dispatcher', 'Disponent'),
+    Admin: t('Admin', 'Administrator'),
+  }
+}
 function CreateUserForm({
   done,
   setBusy,
@@ -26,6 +46,8 @@ function CreateUserForm({
   done: () => void
   setBusy: (value: boolean) => void
 }) {
+  const { t } = useI18n()
+  const roleLabels = useRoleLabels()
   const [error, setError] = useState<unknown>(null)
   const {
     register,
@@ -58,23 +80,39 @@ function CreateUserForm({
       })}
     >
       {error ? <ErrorNotice error={error} /> : null}
-      <Field label="Email" error={errors.email?.message}>
-        <input className="control" type="email" {...register('email')} />
+      <Field label={t('Email', 'E-Mail')} error={errors.email?.message}>
+        <input
+          className="control"
+          autoComplete="off"
+          type="email"
+          maxLength={254}
+          {...register('email')}
+        />
       </Field>
-      <Field label="Display name" error={errors.displayName?.message}>
-        <input className="control" {...register('displayName')} />
+      <Field
+        label={t('Display name', 'Anzeigename')}
+        error={errors.displayName?.message}
+      >
+        <input
+          className="control"
+          maxLength={150}
+          {...register('displayName')}
+        />
       </Field>
-      <Field label="Role" error={errors.role?.message}>
+      <Field label={t('Role', 'Rolle')} error={errors.role?.message}>
         <select className="control" {...register('role')}>
-          <option>Viewer</option>
-          <option>Dispatcher</option>
-          <option>Admin</option>
+          <option value="Viewer">{roleLabels.Viewer}</option>
+          <option value="Dispatcher">{roleLabels.Dispatcher}</option>
+          <option value="Admin">{roleLabels.Admin}</option>
         </select>
       </Field>
       <Field
-        label="Initial password"
+        label={t('Initial password', 'Erstes Passwort')}
         error={errors.password?.message}
-        hint="12–128 characters, at least 6 distinct characters, with uppercase, lowercase, digit and symbol. Share securely with the user."
+        hint={t(
+          '12–128 characters, at least 6 distinct characters, with uppercase, lowercase, digit and symbol. Share securely with the user.',
+          '12–128 Zeichen, davon mindestens 6 verschiedene. Verwenden Sie Groß- und Kleinbuchstaben, eine Ziffer und ein Sonderzeichen. Geben Sie das Passwort nur über einen sicheren Kanal weiter.',
+        )}
       >
         <input
           className="control"
@@ -84,7 +122,9 @@ function CreateUserForm({
         />
       </Field>
       <Button type="submit" disabled={isSubmitting}>
-        {isSubmitting ? 'Creating…' : 'Create user'}
+        {isSubmitting
+          ? t('Creating…', 'Wird erstellt…')
+          : t('Create user', 'Benutzer erstellen')}
       </Button>
     </form>
   )
@@ -105,6 +145,8 @@ export function UsersPage() {
   const [create, setCreate] = useState(false)
   const [selected, setSelected] = useState<SessionUser | null>(null)
   const [busy, setBusy] = useState(false)
+  const { t } = useI18n()
+  const roleLabels = useRoleLabels()
   const [error, setError] = useState<unknown>(null)
   const done = () => {
     setCreate(false)
@@ -114,10 +156,17 @@ export function UsersPage() {
   return (
     <>
       <PageHeader
-        eyebrow="ADMINISTRATION"
-        title="Users"
-        description="Manage workspace access. Deactivation immediately revokes existing sessions."
-        action={<Button onClick={() => setCreate(true)}>Add user</Button>}
+        eyebrow={t('ADMINISTRATION', 'VERWALTUNG')}
+        title={t('Users', 'Benutzer')}
+        description={t(
+          'Manage workspace access. Deactivation immediately revokes existing sessions.',
+          'Verwalten Sie den Zugriff auf FleetFlow. Wenn Sie ein Konto deaktivieren, enden alle zugehörigen Sitzungen sofort.',
+        )}
+        action={
+          <Button onClick={() => setCreate(true)}>
+            {t('Add user', 'Benutzer hinzufügen')}
+          </Button>
+        }
       />
       {query.isError && (
         <ErrorNotice error={query.error} retry={() => void query.refetch()} />
@@ -128,31 +177,55 @@ export function UsersPage() {
         query.data && (
           <section className="panel">
             <div
-              className="table-scroll"
+              className={`table-scroll ${styles.scroll}`}
               role="region"
-              aria-label="Users table"
+              aria-label={t('Users table', 'Benutzertabelle')}
               tabIndex={0}
             >
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th scope="col">User</th>
-                    <th scope="col">Role</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Access</th>
+              <table role="table" className={`data-table ${styles.table}`}>
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader" scope="col">
+                      {t('User', 'Benutzer')}
+                    </th>
+                    <th role="columnheader" scope="col">
+                      {t('Role', 'Rolle')}
+                    </th>
+                    <th role="columnheader" scope="col">
+                      Status
+                    </th>
+                    <th role="columnheader" scope="col">
+                      {t('Access', 'Zugriff')}
+                    </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {query.data.items.map((user) => (
-                    <tr key={user.id}>
-                      <td>
+                    <tr role="row" key={user.id}>
+                      <td role="cell">
                         <strong>{user.displayName}</strong>
                         <br />
                         {user.email}
                       </td>
-                      <td>{user.role}</td>
-                      <td>{user.active ? 'Active' : 'Inactive'}</td>
-                      <td>
+                      <td role="cell">
+                        <span
+                          className={styles.mobileLabel}
+                          data-label={t('Role', 'Rolle')}
+                          aria-hidden="true"
+                        />
+                        {roleLabels[user.role]}
+                      </td>
+                      <td role="cell">
+                        <span
+                          className={styles.mobileLabel}
+                          data-label="Status"
+                          aria-hidden="true"
+                        />
+                        <AvailabilityBadge
+                          value={user.active ? 'Active' : 'Inactive'}
+                        />
+                      </td>
+                      <td role="cell">
                         <Button
                           variant="outline"
                           disabled={current?.id === user.id}
@@ -161,7 +234,9 @@ export function UsersPage() {
                             setSelected(user)
                           }}
                         >
-                          {user.active ? 'Deactivate' : 'Activate'}
+                          {user.active
+                            ? t('Deactivate', 'Deaktivieren')
+                            : t('Activate', 'Aktivieren')}
                           <span className="sr-only"> {user.email}</span>
                         </Button>
                       </td>
@@ -184,8 +259,11 @@ export function UsersPage() {
           open
           onOpenChange={setCreate}
           busy={busy}
-          title="Add user"
-          description="Only administrators can provision accounts."
+          title={t('Add user', 'Benutzer hinzufügen')}
+          description={t(
+            'Only administrators can provision accounts.',
+            'Nur Administratoren können Konten anlegen.',
+          )}
         >
           <CreateUserForm done={done} setBusy={setBusy} />
         </Dialog>
@@ -197,8 +275,15 @@ export function UsersPage() {
           onOpenChange={(open) => {
             if (!open) setSelected(null)
           }}
-          title={`${selected.active ? 'Deactivate' : 'Activate'} user`}
-          description={`${selected.email}: existing sessions will be revoked.`}
+          title={
+            selected.active
+              ? t('Deactivate user', 'Benutzer deaktivieren')
+              : t('Activate user', 'Benutzer aktivieren')
+          }
+          description={t(
+            `Existing sessions for ${selected.email} will be revoked.`,
+            `Alle laufenden Sitzungen für ${selected.email} werden beendet.`,
+          )}
         >
           <div className="dialog-body space-y-4">
             {error ? <ErrorNotice error={error} /> : null}
@@ -220,7 +305,9 @@ export function UsersPage() {
                 }
               }}
             >
-              {busy ? 'Saving…' : 'Confirm access change'}
+              {busy
+                ? t('Saving…', 'Wird gespeichert…')
+                : t('Confirm access change', 'Änderung bestätigen')}
             </Button>
           </div>
         </Dialog>

@@ -81,11 +81,22 @@ try {
       .waitFor({ state: 'attached' })
     if (name === 'shipment-detail')
       await page.getByRole('heading', { name: 'Shipment created' }).waitFor()
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
     await page.screenshot({
       path: resolve(destination, `${name}.png`),
       fullPage,
       animations: 'disabled',
     })
+    if (name === 'dashboard') {
+      await page.getByRole('button', { name: 'Deutsch' }).click()
+      await page.getByRole('heading', { name: 'Betriebsübersicht' }).waitFor()
+      await page.screenshot({
+        path: resolve(destination, 'dashboard-de.png'),
+        animations: 'disabled',
+      })
+      await page.getByRole('button', { name: 'English' }).click()
+      await page.getByRole('heading', { name: 'Operations overview' }).waitFor()
+    }
   }
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('http://127.0.0.1:5174/')
@@ -96,7 +107,7 @@ try {
     animations: 'disabled',
   })
   console.log(
-    'Saved five actual seeded-application screenshots to docs/screenshots/.',
+    'Saved six actual seeded-application screenshots to docs/screenshots/.',
   )
   if (process.argv.includes('--preview')) {
     console.log(

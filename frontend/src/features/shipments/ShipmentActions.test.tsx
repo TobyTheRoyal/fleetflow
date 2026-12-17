@@ -139,6 +139,23 @@ it('disables stale status retries and requires deliberate reload', async () => {
   )
   expect(close).toHaveBeenCalledOnce()
 })
+it('offers assignment as the primary action before planning a new draft', async () => {
+  mockApi((path) => json(path.includes('/events') ? page([event]) : shipment))
+  renderPage(
+    <Routes>
+      <Route path="/shipments/:id" element={<ShipmentDetailPage />} />
+    </Routes>,
+    `/shipments/${shipment.id}`,
+  )
+  const header = (await screen.findByText('SHIPMENT DETAILS')).parentElement!
+    .parentElement!
+  expect(
+    within(header).getByRole('button', { name: 'Assign driver & vehicle' }),
+  ).toBeEnabled()
+  expect(
+    screen.queryByRole('button', { name: 'Plan shipment' }),
+  ).not.toBeInTheDocument()
+})
 it.each(['Draft', 'Planned', 'InTransit', 'Delivered', 'Cancelled'] as const)(
   'shows only contextual actions and actual history for %s',
   async (status) => {

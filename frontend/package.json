@@ -26,6 +26,7 @@
     "test:e2e:all": "playwright test"
   },
   "dependencies": {
+    "@fontsource-variable/dm-sans": "5.3.1",
     "@hookform/resolvers": "7.0.3",
     "@js-temporal/polyfill": "0.5.1",
     "@microsoft/signalr": "10.0.11",
@@ -65,10 +66,10 @@
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.1",
-    "vite": "8.3.6",
+    "vite": "8.3.8",
     "vitest": "5.1.0"
   },
   "overrides": {
-    "minimatch": "11.0.1"
+    "minimatch": "11.0.13"
   }
 }

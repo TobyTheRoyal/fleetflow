@@ -1,13 +1,20 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { verifyCurrentUser } from '@/features/auth/verify-session'
+import { useI18n } from '@/lib/i18n'
 import { useSession } from '@/features/auth/context'
 import {
   createConnection,
   manageConnection,
   type LiveStatus,
 } from './connection'
+const statusLabels: Record<LiveStatus, string> = {
+  Connected: 'Verbunden',
+  Reconnecting: 'Verbinde erneut…',
+  Disconnected: 'Getrennt',
+}
 export function RealtimeStatus() {
+  const { t } = useI18n()
   const { user, locked, ready } = useSession()
   const userId = user?.id
   const leaseId = user?.demo?.leaseId
@@ -26,19 +33,26 @@ export function RealtimeStatus() {
     )
   }, [cache, ready, userId, locked, visible, leaseId])
   const display = !user || locked ? 'Disconnected' : status
+  const label = t(display, statusLabels[display])
   return (
     <span
       className={`realtime-status ${display === 'Connected' ? 'live' : ''}`}
       role="status"
-      aria-label={`Real-time: ${display}`}
+      aria-label={`${t('Real-time', 'Echtzeit')}: ${label}`}
       title={
         display === 'Connected'
-          ? 'Live logistics updates are connected.'
-          : 'Live updates are unavailable. Data refreshes every 30 seconds; you can continue using FleetFlow.'
+          ? t(
+              'Live logistics updates are connected.',
+              'Aktualisierungen in Echtzeit sind aktiv.',
+            )
+          : t(
+              'Live updates are unavailable. Data refreshes every 30 seconds; you can continue using FleetFlow.',
+              'Echtzeit-Updates sind derzeit nicht verfügbar. Sie können weiterarbeiten. Die Daten werden alle 30 Sekunden aktualisiert.',
+            )
       }
     >
       <span aria-hidden="true" className="realtime-dot" />
-      <span>{display}</span>
+      <span>{label}</span>
     </span>
   )
 }

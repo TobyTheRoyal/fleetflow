@@ -1,0 +1,107 @@
+/* One set of rows and actions for every viewport. Retain the column headings
+   for assistive technology while showing labels beside each mobile value. */
+.scroll {
+  container-type: inline-size;
+}
+.scroll .table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.table td:first-child {
+  color: #0c2631;
+}
+.table td a {
+  color: #006f66;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: #83b9b1;
+}
+.table td a:hover {
+  text-decoration-color: currentColor;
+}
+.table :global(.person-initials) {
+  flex: none;
+  background: #e1f6ee;
+  color: #006358;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+.table :global(.mono) {
+  font-size: 0.9rem;
+}
+.table :global(.plate-number) {
+  display: inline-block;
+  max-width: 100%;
+  background: #f4f8fa;
+  border-left: 4px solid #006f66;
+}
+.mobileLabel {
+  display: none;
+}
+@container (max-width: 48rem) {
+  .scroll .table {
+    display: block;
+    min-width: 0;
+  }
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .table tbody {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: 0.85rem;
+    padding: 0.85rem;
+    background: #eef5f4;
+  }
+  .table tbody tr {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    border-radius: 0.9rem;
+    border: 1px solid #d5e4e0;
+    padding: 1rem;
+    background: white;
+  }
+  .scroll .table tbody tr td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+    flex-wrap: wrap;
+    min-width: 0;
+    padding: 0;
+    height: auto;
+    border: 0;
+    color: #0c2631;
+    font-size: 0.95rem;
+  }
+  .scroll .table tbody tr td:first-child {
+    display: block;
+    border-bottom: 1px solid #e1ece9;
+    padding-bottom: 0.875rem;
+  }
+  .table td:first-child strong {
+    font-size: 1.05rem;
+  }
+  .mobileLabel {
+    display: inline-block;
+    font-size: 0.875rem;
+    color: #506574;
+  }
+  .mobileLabel::before {
+    content: attr(data-label);
+  }
+  .table td button {
+    min-height: 2.75rem;
+    width: 100%;
+  }
+  .table td:has(button) {
+    margin-top: auto;
+  }
+}

@@ -1,6 +1,8 @@
+import { useShipmentActions, type TransitionTarget } from './useShipmentActions'
+import { useI18n } from '@/lib/i18n'
 import { useCanManage } from '@/features/auth/context'
 import { ShipmentTimeline } from './ShipmentTimeline'
-import { statusLabel } from '@/lib/status'
+import { useStatusLabels } from '@/lib/status'
 import { useState, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
@@ -20,19 +22,20 @@ import {
 import { Button } from '@/components/ui/button'
 import { ErrorNotice, Skeleton } from '@/components/shared/Feedback'
 import { StatusBadge } from '@/components/shared/StatusBadge'
-import { formatDate, kilograms, TIME_ZONE } from '@/lib/dates'
+import { formatDate, kilograms, number, TIME_ZONE } from '@/lib/dates'
 import { request } from '@/lib/api'
 import { shipmentSchema } from '@/types/api'
 import type { Shipment, ShipmentStatus } from '@/types/api'
 import { AssignmentDialog, StatusDialog } from './ShipmentActions'
-const next: Partial<
-  Record<ShipmentStatus, { status: ShipmentStatus; label: string }>
-> = {
-  Draft: { status: 'Planned', label: 'Plan shipment' },
-  Planned: { status: 'InTransit', label: 'Start transit' },
-  InTransit: { status: 'Delivered', label: 'Mark delivered' },
+const next: Partial<Record<ShipmentStatus, TransitionTarget>> = {
+  Draft: 'Planned',
+  Planned: 'InTransit',
+  InTransit: 'Delivered',
 }
 export function ShipmentDetailPage() {
+  const { t } = useI18n()
+  const statusLabel = useStatusLabels()
+  const actions = useShipmentActions()
   const canManage = useCanManage()
   const { id } = useParams()
   const query = useQuery({
@@ -44,7 +47,7 @@ export function ShipmentDetailPage() {
   const [dialog, setDialog] = useState<{
     type: 'assign' | 'status'
     shipment: Shipment
-    target?: ShipmentStatus
+    target?: TransitionTarget
   } | null>(null)
   const shipment = query.data
   if (!shipment && query.isPending) return <Skeleton rows={8} />
@@ -54,25 +57,34 @@ export function ShipmentDetailPage() {
     )
   const editable = canManage && ['Draft', 'Planned'].includes(shipment.status)
   const action = next[shipment.status]
+  const needsAssignment =
+    shipment.status === 'Draft' &&
+    (!shipment.assignedDriverId || !shipment.assignedVehicleId)
   return (
     <>
-      <Link className="back-link" to="/shipments">
-        <ArrowLeft size={15} />
-        Back to shipments
-      </Link>
-      <Link className="back-link" to={`/insights?shipmentId=${id}`}>
-        Operational insights for this shipment
-      </Link>
+      <div className="flex flex-wrap justify-between gap-x-4">
+        <Link className="back-link" to="/shipments">
+          <ArrowLeft size={15} />
+          {t('Back to shipments', 'Zurück zu den Sendungen')}
+        </Link>
+        <Link className="back-link" to={`/insights?shipmentId=${id}`}>
+          {t(
+            'Operational insights for this shipment',
+            'Analyse dieser Sendung',
+          )}
+          <ArrowRight size={15} />
+        </Link>
+      </div>
       <div className="detail-header">
         <div>
-          <p className="eyebrow">SHIPMENT DETAILS</p>
+          <p className="eyebrow">{t('SHIPMENT DETAILS', 'SENDUNGSDETAILS')}</p>
           <div className="flex flex-wrap items-center gap-4">
             <h1>{shipment.shipmentNumber}</h1>
             <StatusBadge status={shipment.status} />
           </div>
           <p className="page-description">
-            {shipment.customerName ?? 'Customer'} · Created{' '}
-            {formatDate(shipment.createdAtUtc)}
+            {shipment.customerName ?? t('Customer', 'Kunde')} ·{' '}
+            {t('Created', 'Erstellt am')} {formatDate(shipment.createdAtUtc)}
           </p>
         </div>
         <div className="detail-actions">
@@ -80,27 +92,29 @@ export function ShipmentDetailPage() {
             <Button variant="outline" asChild>
               <Link to={`/shipments/${id}/edit`}>
                 <Pencil size={15} />
-                Edit shipment
+                {t('Edit shipment', 'Sendung bearbeiten')}
               </Link>
             </Button>
           )}
           {canManage && action && (
             <Button
-              disabled={
-                shipment.status === 'Draft' &&
-                (!shipment.assignedDriverId || !shipment.assignedVehicleId)
-              }
               onClick={(event) => {
                 trigger.current = event.currentTarget
-                setDialog({ type: 'status', shipment, target: action.status })
+                setDialog(
+                  needsAssignment
+                    ? { type: 'assign', shipment }
+                    : { type: 'status', shipment, target: action },
+                )
               }}
             >
-              {action.status === 'Delivered' ? (
+              {action === 'Delivered' ? (
                 <CheckCircle2 size={16} />
               ) : (
                 <Truck size={16} />
               )}
-              {action.label}
+              {needsAssignment
+                ? t('Assign driver & vehicle', 'Fahrer und Fahrzeug zuweisen')
+                : actions[action]}
             </Button>
           )}
         </div>
@@ -108,7 +122,10 @@ export function ShipmentDetailPage() {
       {query.isError && (
         <ErrorNotice error={query.error} retry={() => void query.refetch()} />
       )}
-      <div className="workflow-strip" aria-label="Shipment progress">
+      <div
+        className="workflow-strip"
+        aria-label={t('Shipment progress', 'Sendungsfortschritt')}
+      >
         {(['Draft', 'Planned', 'InTransit', 'Delivered'] as const).map(
           (stage, index) => (
             <div
@@ -130,7 +147,9 @@ export function ShipmentDetailPage() {
           ),
         )}
         {shipment.status === 'Cancelled' && (
-          <span className="cancelled-progress">Shipment cancelled</span>
+          <span className="cancelled-progress">
+            {t('Shipment cancelled', 'Sendung storniert')}
+          </span>
         )}
       </div>
       <div className="detail-grid">
@@ -138,8 +157,11 @@ export function ShipmentDetailPage() {
           <section className="panel">
             <div className="panel-heading">
               <div>
-                <h2>Route & schedule</h2>
-                <p>Pickup and delivery details · {TIME_ZONE}</p>
+                <h2>{t('Route & schedule', 'Route und Zeitplan')}</h2>
+                <p>
+                  {t('Pickup and delivery details', 'Abholung und Zustellung')}{' '}
+                  · {TIME_ZONE}
+                </p>
               </div>
               <MapPin size={20} className="text-slate-400" />
             </div>
@@ -149,7 +171,9 @@ export function ShipmentDetailPage() {
                   <span className={`route-stop-dot ${side}`} />
                   <div>
                     <p className="eyebrow">
-                      {side === 'origin' ? 'PICKUP' : 'DELIVERY'}
+                      {side === 'origin'
+                        ? t('PICKUP', 'ABHOLUNG')
+                        : t('DELIVERY', 'ZUSTELLUNG')}
                     </p>
                     <h3>
                       {shipment[side].city}, {shipment[side].countryCode}
@@ -163,8 +187,8 @@ export function ShipmentDetailPage() {
                       <CalendarDays size={14} />
                       <span>
                         {side === 'origin'
-                          ? 'Scheduled pickup'
-                          : 'Delivery deadline'}
+                          ? t('Scheduled pickup', 'Geplante Abholung')
+                          : t('Delivery deadline', 'Lieferfrist')}
                         <strong>
                           {formatDate(
                             side === 'origin'
@@ -181,11 +205,11 @@ export function ShipmentDetailPage() {
             {(shipment.actualPickupAtUtc || shipment.actualDeliveredAtUtc) && (
               <div className="actual-times">
                 <div>
-                  <span>Actual pickup</span>
+                  <span>{t('Actual pickup', 'Tatsächliche Abholung')}</span>
                   <strong>{formatDate(shipment.actualPickupAtUtc)}</strong>
                 </div>
                 <div>
-                  <span>Actual delivery</span>
+                  <span>{t('Actual delivery', 'Tatsächliche Zustellung')}</span>
                   <strong>{formatDate(shipment.actualDeliveredAtUtc)}</strong>
                 </div>
               </div>
@@ -194,23 +218,32 @@ export function ShipmentDetailPage() {
           <section className="panel">
             <div className="panel-heading">
               <div>
-                <h2>Cargo details</h2>
-                <p>Load information and handling notes</p>
+                <h2>{t('Cargo details', 'Ladung')}</h2>
+                <p>
+                  {t(
+                    'Load information and handling notes',
+                    'Angaben zur Fracht und Hinweise zur Handhabung',
+                  )}
+                </p>
               </div>
               <Package size={20} className="text-slate-400" />
             </div>
             <div className="cargo-summary">
               <div>
-                <span>Total weight</span>
+                <span>{t('Total weight', 'Gesamtgewicht')}</span>
                 <strong>{kilograms(shipment.weightKg)}</strong>
               </div>
               <div>
-                <span>Pallet count</span>
-                <strong>{shipment.palletCount}</strong>
+                <span>{t('Pallet count', 'Palettenanzahl')}</span>
+                <strong>{number.format(shipment.palletCount)}</strong>
               </div>
             </div>
             <p className="cargo-description">
-              {shipment.cargoDescription || 'No additional cargo description.'}
+              {shipment.cargoDescription ||
+                t(
+                  'No additional cargo description.',
+                  'Keine weitere Beschreibung der Ladung vorhanden.',
+                )}
             </p>
           </section>
           <ShipmentTimeline id={shipment.id} />
@@ -219,8 +252,13 @@ export function ShipmentDetailPage() {
           <section className="panel">
             <div className="panel-heading">
               <div>
-                <h2>Dispatch assignment</h2>
-                <p>Driver and vehicle for this transport</p>
+                <h2>{t('Dispatch assignment', 'Zuweisung')}</h2>
+                <p>
+                  {t(
+                    'Driver and vehicle for this transport',
+                    'Fahrer und Fahrzeug für diesen Transport',
+                  )}
+                </p>
               </div>
             </div>
             <div className="assignment-summary">
@@ -229,9 +267,10 @@ export function ShipmentDetailPage() {
                   <UserRound size={19} />
                 </span>
                 <div>
-                  <span>Driver</span>
+                  <span>{t('Driver', 'Fahrer')}</span>
                   <strong>
-                    {shipment.assignedDriverName ?? 'Not assigned'}
+                    {shipment.assignedDriverName ??
+                      t('Not assigned', 'Nicht zugewiesen')}
                   </strong>
                 </div>
               </div>
@@ -240,13 +279,14 @@ export function ShipmentDetailPage() {
                   <Truck size={19} />
                 </span>
                 <div>
-                  <span>Vehicle</span>
+                  <span>{t('Vehicle', 'Fahrzeug')}</span>
                   <strong>
-                    {shipment.assignedVehiclePlateNumber ?? 'Not assigned'}
+                    {shipment.assignedVehiclePlateNumber ??
+                      t('Not assigned', 'Nicht zugewiesen')}
                   </strong>
                 </div>
               </div>
-              {editable && (
+              {editable && !needsAssignment && (
                 <Button
                   variant="outline"
                   className="w-full mt-5"
@@ -256,40 +296,48 @@ export function ShipmentDetailPage() {
                   }}
                 >
                   <Plus size={15} />
-                  {shipment.assignedDriverId
-                    ? 'Change assignment'
-                    : 'Assign driver & vehicle'}
+                  {t('Change assignment', 'Zuweisung ändern')}
                 </Button>
               )}
-              {shipment.status === 'Draft' && !shipment.assignedDriverId && (
-                <p className="field-hint mt-3">
-                  Assign a driver and vehicle before planning.
-                </p>
-              )}
+              {editable &&
+                shipment.status === 'Draft' &&
+                !shipment.assignedDriverId && (
+                  <p className="field-hint mt-3">
+                    {t(
+                      'Assign a driver and vehicle before planning.',
+                      'Weisen Sie vor der Planung einen Fahrer und ein Fahrzeug zu.',
+                    )}
+                  </p>
+                )}
             </div>
           </section>
           <section className="panel p-5">
-            <p className="eyebrow">CUSTOMER</p>
+            <p className="eyebrow">{t('CUSTOMER', 'KUNDE')}</p>
             <h2 className="mt-3 font-semibold">
-              {shipment.customerName ?? 'Selected customer'}
+              {shipment.customerName ??
+                t('Selected customer', 'Ausgewählter Kunde')}
             </h2>
             <Link to="/customers" className="text-button mt-4">
-              Customer directory
+              {t('Customer directory', 'Kundenverzeichnis')}
               <ArrowRight size={14} />
             </Link>
           </section>
           <section className="panel p-5">
-            <p className="eyebrow">RECORD DETAILS</p>
+            <p className="eyebrow">{t('RECORD DETAILS', 'DATENSATZ')}</p>
             <div className="record-meta">
               <span>
                 Version<strong>{shipment.version}</strong>
               </span>
               <span>
-                Last updated<strong>{formatDate(shipment.updatedAtUtc)}</strong>
+                {t('Last updated', 'Zuletzt aktualisiert')}
+                <strong>{formatDate(shipment.updatedAtUtc)}</strong>
               </span>
             </div>
             <p className="field-hint">
-              Version checks protect changes made by other operators.
+              {t(
+                'Version checks protect changes made by other operators.',
+                'Die Versionsprüfung schützt Änderungen anderer Teammitglieder vor dem Überschreiben.',
+              )}
             </p>
             {editable && (
               <button
@@ -300,7 +348,7 @@ export function ShipmentDetailPage() {
                 }}
               >
                 <X size={14} />
-                Cancel shipment
+                {actions.Cancelled}
               </button>
             )}
           </section>

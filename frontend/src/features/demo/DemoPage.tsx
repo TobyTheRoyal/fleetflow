@@ -1,12 +1,26 @@
+import { Brand } from '@/components/shared/Brand'
+import { LanguageSwitch } from '@/components/shared/LanguageSwitch'
+import { useI18n } from '@/lib/i18n'
+import { useEntryTitle } from '@/lib/use-entry-title'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { Eye, Truck, Route, ShieldCheck, RefreshCw, Clock3 } from 'lucide-react'
+import {
+  Eye,
+  Truck,
+  ArrowRight,
+  ShieldCheck,
+  RefreshCw,
+  Clock3,
+  LockOpen,
+} from 'lucide-react'
 import { request } from '@/lib/api'
 import { sessionSchema, useSession } from '@/features/auth/context'
 import { Button } from '@/components/ui/button'
 import { ErrorNotice, Skeleton } from '@/components/shared/Feedback'
 import { demoAvailabilitySchema } from './contracts'
 export function DemoPage() {
+  const { t } = useI18n()
+  useEntryTitle(t('Portfolio demo', 'Portfolio-Demo'))
   const session = useSession()
   const navigate = useNavigate()
   const availability = useQuery({
@@ -33,130 +47,176 @@ export function DemoPage() {
   })
   if (!session.portfolioMode) return <Navigate to="/login" replace />
   if (session.user) return <Navigate to="/" replace />
+  const minutes = availability.data?.leaseMinutes
+  const options = [
+    {
+      mode: 'Viewer',
+      icon: Eye,
+      heading: t('Look around', 'In Ruhe umsehen'),
+      description: t(
+        'Browse shipments, deadlines and fleet availability. Explore the dashboard and insights with read-only access.',
+        'Entdecken Sie Sendungen, Lieferfristen und den Fuhrpark im Lesemodus. Alle Daten bleiben unverändert.',
+      ),
+      count: availability.data?.viewerAvailable,
+      title: t('Explore Read-Only Demo', 'Demo im Lesemodus öffnen'),
+    },
+    {
+      mode: 'Dispatcher',
+      icon: Truck,
+      heading: t('Take the dispatch desk', 'Selbst disponieren'),
+      description: t(
+        'Plan a shipment, assign a driver and follow it to delivery in a private workspace. See live updates in a second tab.',
+        'Planen Sie eine Sendung, weisen Sie einen Fahrer zu und erfassen Sie die Zustellung. Ein zweiter Tab zeigt Änderungen live.',
+      ),
+      count: availability.data?.dispatcherAvailable,
+      title: t('Start Interactive Demo', 'Interaktive Demo starten'),
+    },
+  ] as const
   return (
-    <main className="min-h-screen bg-[#f5f7fb] px-5 py-10 sm:py-16">
-      <div className="mx-auto max-w-5xl">
-        <div className="flex items-center gap-3 text-blue-700">
-          <Route size={32} />
-          <span className="text-2xl font-bold tracking-tight text-slate-900">
-            FleetFlow
-          </span>
+    <main className="demo-page">
+      <div className="demo-hero">
+        <div className="entry-bar">
+          <Brand />
+          <LanguageSwitch />
         </div>
-        <p className="eyebrow mt-10">PUBLIC PORTFOLIO DEMO</p>
-        <h1 className="mt-3 text-3xl sm:text-4xl font-semibold tracking-tight text-slate-900">
-          A working logistics workspace.
-        </h1>
-        <p className="mt-4 max-w-2xl text-slate-600 leading-7">
-          Explore real dispatch workflows, operational insights and live
-          collaboration. No registration or password is required. All logistics
-          records are fictional.
-        </p>
+        <div className="demo-intro">
+          <p className="eyebrow">{t('Portfolio demo', 'Portfolio-Demo')}</p>
+          <h1>
+            {t('A working logistics workspace.', 'Logistik hautnah erleben.')}
+          </h1>
+          <p>
+            {t(
+              'From pickup to delivery, explore how a dispatch team keeps shipments moving.',
+              'Begleiten Sie eine Sendung von der Abholung bis zur Zustellung und lernen Sie die Disposition kennen.',
+            )}
+          </p>
+          <div className="demo-benefits">
+            <span>
+              <LockOpen size={18} />
+              {t('No sign-up or password', 'Ohne Anmeldung')}
+            </span>
+            {minutes && (
+              <span>
+                <Clock3 size={18} />
+                {t(`Up to ${minutes} minutes`, `Bis zu ${minutes} Minuten`)}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+      <div className="demo-content">
         {session.demoExpired && (
-          <p
-            role="status"
-            className="mt-6 rounded-xl border border-blue-200 bg-blue-50 p-4 text-blue-950"
-          >
-            Your temporary demo session has ended. Local edits were discarded to
-            protect visitor isolation. Start a new session to continue with a
-            fresh workspace.
+          <p role="status" className="demo-ended">
+            {t(
+              'Your temporary demo session has ended. Local edits were discarded to protect your privacy. Start a new session to continue.',
+              'Ihre Demo ist beendet. Zum Schutz Ihrer Daten wurden lokale Änderungen verworfen. Starten Sie eine neue Sitzung, um fortzufahren.',
+            )}
           </p>
         )}
         {availability.isPending && (
-          <div className="mt-6">
+          <div className="panel mb-5">
             <Skeleton rows={2} />
           </div>
         )}
         {availability.isError && (
-          <div className="mt-6">
-            <ErrorNotice
-              error={availability.error}
-              retry={() => void availability.refetch()}
+          <ErrorNotice
+            error={availability.error}
+            retry={() => void availability.refetch()}
+          />
+        )}
+        {start.isError && <ErrorNotice error={start.error} />}
+        <div className="demo-choices">
+          {options.map(
+            ({ mode, heading, title, icon: Icon, description, count }) => {
+              const viewer = mode === 'Viewer'
+              const seats = viewer
+                ? t(
+                    count === 1 ? 'read-only place' : 'read-only places',
+                    count === 1 ? 'Platz' : 'Plätze',
+                  )
+                : t(
+                    count === 1
+                      ? 'interactive sandbox'
+                      : 'interactive sandboxes',
+                    count === 1 ? 'Arbeitsbereich' : 'Arbeitsbereiche',
+                  )
+              return (
+                <section
+                  key={mode}
+                  className={`demo-choice ${viewer ? '' : 'interactive'}`}
+                >
+                  <div className="choice-heading">
+                    <span className="choice-icon">
+                      <Icon size={28} />
+                    </span>
+                    <span
+                      className={`choice-availability ${count === 0 ? 'full' : ''}`}
+                      role="status"
+                    >
+                      {count === undefined
+                        ? t(
+                            'Checking availability…',
+                            'Verfügbarkeit wird geprüft…',
+                          )
+                        : `${count} ${seats} ${t('available', 'verfügbar')}`}
+                    </span>
+                  </div>
+                  <h2>{heading}</h2>
+                  <p>{description}</p>
+                  <Button
+                    variant={viewer ? 'outline' : 'default'}
+                    disabled={
+                      !availability.data ||
+                      count === 0 ||
+                      start.isPending ||
+                      !session.ready
+                    }
+                    onClick={() => start.mutate(mode)}
+                  >
+                    {start.isPending && start.variables === mode
+                      ? t('Preparing your workspace…', 'Demo wird vorbereitet…')
+                      : title}
+                    <ArrowRight size={19} />
+                  </Button>
+                </section>
+              )
+            },
+          )}
+        </div>
+        <div className="demo-notes">
+          <ShieldCheck size={23} />
+          <div>
+            <strong>
+              {t('Fictional data only', 'Nur fiktive Daten verwenden')}
+            </strong>
+            <p>
+              {t(
+                'Each interactive session is private. Changes are discarded before the next visit. Admin access is disabled. Cloud AI requires approval and is subject to daily limits.',
+                'Ihre interaktive Demo ist privat und wird vor der nächsten Nutzung zurückgesetzt. Der Admin-Zugang ist gesperrt. Für die Cloud-KI gelten eine separate Freigabe und ein Tageslimit.',
+              )}
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            disabled={availability.isFetching || start.isPending}
+            onClick={() => void availability.refetch()}
+          >
+            <RefreshCw
+              size={17}
+              className={availability.isFetching ? 'animate-spin' : ''}
             />
-          </div>
-        )}
-        {start.isError && (
-          <div className="mt-6">
-            <ErrorNotice error={start.error} />
-          </div>
-        )}
-        <div className="mt-8 grid gap-5 md:grid-cols-2">
-          {(
-            [
-              {
-                mode: 'Viewer',
-                title: 'Explore Read-Only Demo',
-                icon: Eye,
-                description:
-                  'Browse the operations dashboard, shipments, fleet and verified operational findings. Records stay protected from changes.',
-                count: availability.data?.viewerAvailable,
-              },
-              {
-                mode: 'Dispatcher',
-                title: 'Start Interactive Demo',
-                icon: Truck,
-                description:
-                  'Create, assign and deliver fictional shipments in your own isolated sandbox. Open a second tab to experience live updates.',
-                count: availability.data?.dispatcherAvailable,
-              },
-            ] as const
-          ).map(({ mode, title, icon: Icon, description, count }) => (
-            <section key={mode} className="panel p-6 sm:p-8 flex flex-col">
-              <Icon size={27} className="text-blue-700" />
-              <h2 className="mt-5 text-xl font-semibold">
-                {mode === 'Viewer' ? 'Look around' : 'Take the dispatch desk'}
-              </h2>
-              <p className="mt-3 flex-1 text-sm text-slate-600 leading-7">
-                {description}
-              </p>
-              <p className="mt-5 text-sm text-slate-600" role="status">
-                {count === undefined
-                  ? 'Checking availability…'
-                  : `${count} ${mode === 'Viewer' ? 'read-only places' : 'interactive sandboxes'} available`}
-              </p>
-              <Button
-                className="mt-5 w-full"
-                disabled={
-                  !availability.data ||
-                  count === 0 ||
-                  start.isPending ||
-                  !session.ready
-                }
-                onClick={() => start.mutate(mode)}
-              >
-                {start.isPending && start.variables === mode
-                  ? 'Preparing your workspace…'
-                  : title}
-              </Button>
-            </section>
-          ))}
+            {t('Refresh availability', 'Verfügbarkeit prüfen')}
+          </Button>
         </div>
-        <div className="mt-6 panel p-6 text-sm leading-7 text-slate-600">
-          <p className="flex items-start gap-3">
-            <Clock3 size={18} className="mt-1 shrink-0" />
-            Sessions last up to {availability.data?.leaseMinutes ?? 30} minutes.
-            Unsaved work is discarded when your session ends; interactive
-            sandboxes are reset before reuse.
-          </p>
-          <p className="mt-3 flex items-start gap-3">
-            <ShieldCheck size={18} className="mt-1 shrink-0" />
-            Use fictional information only. Administrator access is unavailable.
-            Cloud AI requires explicit account approval and shared daily free
-            quotas; deterministic insights work without it.
-          </p>
-        </div>
-        <Button
-          className="mt-5"
-          variant="outline"
-          disabled={availability.isFetching || start.isPending}
-          onClick={() => void availability.refetch()}
-        >
-          <RefreshCw size={16} />
-          Refresh availability
-        </Button>
-        <p className="mt-8 text-xs text-slate-600">
-          Independent C# / ASP.NET Core, React and PostgreSQL portfolio project.
-          Free hosting may sleep or reach its usage limits.
-        </p>
+        <footer className="workspace-footer">
+          <span>FleetFlow · C# / ASP.NET Core · React · PostgreSQL</span>
+          <span>
+            {t(
+              'Free hosting may pause between visits.',
+              'Das kostenlose Hosting kann zwischen Besuchen pausieren.',
+            )}
+          </span>
+        </footer>
       </div>
     </main>
   )

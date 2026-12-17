@@ -1,3 +1,4 @@
+import { useI18n } from '@/lib/i18n'
 import { useCanManage } from '@/features/auth/context'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -7,12 +8,15 @@ import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState, ErrorNotice, Skeleton } from '@/components/shared/Feedback'
 import { Pagination } from '@/components/shared/Pagination'
 import { ShipmentTable } from './ShipmentTable'
+import { number } from '@/lib/dates'
 import { usePaging } from '@/lib/paging'
 import { useCustomerOptions } from '@/lib/queries'
 import { request, queryString } from '@/lib/api'
 import { pageSchema, shipmentSchema, statuses } from '@/types/api'
-import { statusLabel } from '@/lib/status'
+import { useStatusLabels } from '@/lib/status'
 export function ShipmentsPage() {
+  const { t } = useI18n()
+  const statusLabel = useStatusLabels()
   const canManage = useCanManage()
   const { params, page, pageSize, change } = usePaging()
   const status = statuses.find((s) => s === params.get('status'))
@@ -38,15 +42,18 @@ export function ShipmentsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="TRANSPORT MANAGEMENT"
-        title="Shipments"
-        description="Plan, dispatch and follow every shipment from pickup to delivery."
+        eyebrow={t('TRANSPORT MANAGEMENT', 'TRANSPORTPLANUNG')}
+        title={t('Shipments', 'Sendungen')}
+        description={t(
+          'Plan, dispatch and follow every shipment from pickup to delivery.',
+          'Planen und verfolgen Sie Sendungen von der Abholung bis zur Zustellung.',
+        )}
         action={
           canManage && (
             <Button asChild>
               <Link to="/shipments/new">
                 <Plus size={17} />
-                New shipment
+                {t('New shipment', 'Neue Sendung')}
               </Link>
             </Button>
           )
@@ -56,17 +63,26 @@ export function ShipmentsPage() {
         <div className="panel-heading">
           <div>
             <h2>
-              All shipments{' '}
+              {hasFilters
+                ? t('Filtered shipments', 'Gefilterte Sendungen')
+                : t('All shipments', 'Alle Sendungen')}{' '}
               {query.data && (
-                <span className="count-chip">{query.data.totalCount}</span>
+                <span className="count-chip">
+                  {number.format(query.data.totalCount)}
+                </span>
               )}
             </h2>
-            <p>Newest first · all times in Europe/Vienna</p>
+            <p>
+              {t(
+                'Newest first · all times in Europe/Vienna',
+                'Neueste zuerst · alle Zeiten in Europe/Vienna',
+              )}
+            </p>
           </div>
           {query.isFetching && (
             <span className="updating">
               <RefreshCw size={13} className="animate-spin" />
-              Updating
+              {t('Updating', 'Wird aktualisiert…')}
             </span>
           )}
         </div>
@@ -88,19 +104,22 @@ export function ShipmentsPage() {
             <Search size={16} />
             <input
               name="search"
-              aria-label="Search shipments"
-              placeholder="Search reference or city…"
+              aria-label={t('Search shipments', 'Sendungen suchen')}
+              placeholder={t(
+                'Search reference or city…',
+                'Sendungsnummer oder Ort…',
+              )}
               defaultValue={search}
               maxLength={100}
             />
           </div>
           <select
             name="status"
-            aria-label="Filter by status"
+            aria-label={t('Filter by status', 'Nach Status filtern')}
             className="control"
             defaultValue={status ?? ''}
           >
-            <option value="">All statuses</option>
+            <option value="">{t('All statuses', 'Alle Status')}</option>
             {statuses.map((s) => (
               <option key={s} value={s}>
                 {statusLabel[s]}
@@ -109,13 +128,15 @@ export function ShipmentsPage() {
           </select>
           <select
             name="customerId"
-            aria-label="Filter by customer"
+            aria-label={t('Filter by customer', 'Nach Kunden filtern')}
             className="control customer-filter"
             defaultValue={customerId ?? ''}
           >
-            <option value="">All customers</option>
+            <option value="">{t('All customers', 'Alle Kunden')}</option>
             {customerId && !options.some((c) => c.id === customerId) && (
-              <option value={customerId}>Selected customer</option>
+              <option value={customerId}>
+                {t('Selected customer', 'Ausgewählter Kunde')}
+              </option>
             )}
             {options.map((c) => (
               <option key={c.id} value={c.id}>
@@ -125,7 +146,7 @@ export function ShipmentsPage() {
           </select>
           <Button variant="outline" size="sm" type="submit">
             <Filter size={14} />
-            Apply filters
+            {t('Apply filters', 'Filter anwenden')}
           </Button>
           {hasFilters && (
             <Button
@@ -142,7 +163,7 @@ export function ShipmentsPage() {
               }
             >
               <X size={14} />
-              Clear
+              {t('Clear', 'Zurücksetzen')}
             </Button>
           )}
         </form>
@@ -152,7 +173,10 @@ export function ShipmentsPage() {
             onClick={() => void customers.fetchNextPage()}
             disabled={customers.isFetchingNextPage}
           >
-            Load more customers for filtering
+            {t(
+              'Load more customers for filtering',
+              'Weitere Kunden für den Filter laden',
+            )}
           </button>
         )}
         {customers.isError && (
@@ -167,17 +191,23 @@ export function ShipmentsPage() {
           <div className="filter-context">
             <span className="filter-pill">
               {deadline === 'Overdue'
-                ? 'Overdue deliveries'
-                : 'Due within 24 hours'}
+                ? t('Overdue deliveries', 'Überfällige Lieferungen')
+                : t('Due within 24 hours', 'Innerhalb von 24 Stunden fällig')}
               <button
-                aria-label="Remove deadline filter"
+                aria-label={t(
+                  'Remove deadline filter',
+                  'Filter für Lieferfrist entfernen',
+                )}
                 onClick={() => change({ deadline: undefined, page: 1 })}
               >
                 <X size={12} />
               </button>
             </span>
             <span>
-              Delivered and cancelled shipments are excluded from this view.
+              {t(
+                'Delivered and cancelled shipments are excluded from this view.',
+                'Zugestellte und stornierte Sendungen sind ausgeblendet.',
+              )}
             </span>
           </div>
         )}
@@ -204,17 +234,37 @@ export function ShipmentsPage() {
                   <EmptyState
                     title={
                       query.data.totalCount > 0
-                        ? 'No shipments on this page'
+                        ? t(
+                            'No shipments on this page',
+                            'Keine Sendungen auf dieser Seite',
+                          )
                         : hasFilters
-                          ? 'No matching shipments'
-                          : 'No shipments yet'
+                          ? t(
+                              'No matching shipments',
+                              'Keine passenden Sendungen',
+                            )
+                          : t('No shipments yet', 'Noch keine Sendungen')
                     }
                     description={
                       query.data.totalCount > 0
-                        ? 'Results may have changed. Return to the first page to continue.'
+                        ? t(
+                            'Results may have changed. Return to the first page to continue.',
+                            'Die Ergebnisse haben sich möglicherweise geändert. Wechseln Sie zur ersten Seite.',
+                          )
                         : hasFilters
-                          ? 'Try a different search or clear your filters to see more shipments.'
-                          : 'Create a transport order to start planning your deliveries.'
+                          ? t(
+                              'Try a different search or clear your filters to see more shipments.',
+                              'Ändern Sie den Suchbegriff oder setzen Sie die Filter zurück.',
+                            )
+                          : canManage
+                            ? t(
+                                'Create a transport order to start planning your deliveries.',
+                                'Legen Sie einen Transportauftrag an, um Ihre erste Lieferung zu planen.',
+                              )
+                            : t(
+                                'Shipments will appear here as soon as the dispatch team creates them.',
+                                'Hier sehen Sie die Sendungen, sobald die Disposition sie angelegt hat.',
+                              )
                     }
                     action={
                       query.data.totalCount > 0 ? (
@@ -222,7 +272,7 @@ export function ShipmentsPage() {
                           variant="outline"
                           onClick={() => change({ page: 1 })}
                         >
-                          Go to first page
+                          {t('Go to first page', 'Zur ersten Seite')}
                         </Button>
                       ) : hasFilters ? (
                         <Button
@@ -237,11 +287,13 @@ export function ShipmentsPage() {
                             })
                           }
                         >
-                          Clear filters
+                          {t('Clear filters', 'Filter zurücksetzen')}
                         </Button>
                       ) : canManage ? (
                         <Button asChild>
-                          <Link to="/shipments/new">Create shipment</Link>
+                          <Link to="/shipments/new">
+                            {t('Create shipment', 'Sendung erstellen')}
+                          </Link>
                         </Button>
                       ) : null
                     }

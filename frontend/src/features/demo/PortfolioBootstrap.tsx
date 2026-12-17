@@ -1,3 +1,6 @@
+import { useI18n } from '@/lib/i18n'
+import { Brand } from '@/components/shared/Brand'
+import { LanguageSwitch } from '@/components/shared/LanguageSwitch'
 import { useEffect, useState, type ReactNode } from 'react'
 import { request, ApiError } from '@/lib/api'
 import { ErrorNotice, Skeleton } from '@/components/shared/Feedback'
@@ -7,6 +10,7 @@ export function PortfolioBootstrap({
 }: {
   children: (enabled: boolean) => ReactNode
 }) {
+  const { t } = useI18n()
   const [mode, setMode] = useState<boolean>()
   const [error, setError] = useState<unknown>()
   const [attempt, setAttempt] = useState(0)
@@ -28,7 +32,12 @@ export function PortfolioBootstrap({
   return (
     <main className="login-page">
       <section className="login-card">
-        <h1 className="text-2xl font-semibold mb-5">FleetFlow</h1>
+        <div className="flex items-center justify-between mb-6">
+          <h1>
+            <Brand />
+          </h1>
+          <LanguageSwitch />
+        </div>
         {error ? (
           <ErrorNotice
             error={error}
@@ -40,8 +49,10 @@ export function PortfolioBootstrap({
         ) : (
           <>
             <p className="mb-4 text-slate-600">
-              Connecting to FleetFlow. A sleeping demo service may take a moment
-              to start.
+              {t(
+                'Connecting to FleetFlow. A sleeping demo service may take a moment to start.',
+                'FleetFlow stellt die Verbindung her. Nach einer Pause kann der Start der Demo etwas dauern.',
+              )}
             </p>
             <Skeleton rows={2} />
           </>

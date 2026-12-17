@@ -1,3 +1,5 @@
+import { useI18n } from '@/lib/i18n'
+import { validationMessage } from '@/lib/messages'
 import { useId } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import { cloneElement } from 'react'
@@ -19,6 +21,7 @@ export function Field({
   className?: string
 }) {
   const id = useId()
+  const { language } = useI18n()
   return (
     <div className={`field ${className}`}>
       <label htmlFor={id}>{label}</label>
@@ -33,7 +36,7 @@ export function Field({
       })}
       {error ? (
         <p id={`${id}-error`} className="field-error">
-          {error}
+          {validationMessage(error, language)}
         </p>
       ) : hint ? (
         <p id={`${id}-hint`} className="field-hint">

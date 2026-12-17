@@ -1,10 +1,13 @@
+import { useI18n } from '@/lib/i18n'
+import { errorMessage } from '@/lib/messages'
 import { useSession } from '@/features/auth/context'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronDown, RefreshCw } from 'lucide-react'
+import { ChevronDown, RefreshCw, Activity } from 'lucide-react'
 import { getReadiness } from '@/lib/health'
 import { Button } from '@/components/ui/button'
 export function SystemHealth() {
   const { user } = useSession()
+  const { t, language } = useI18n()
   const health = useQuery({
     queryKey: ['health', 'ready'],
     queryFn: ({ signal }) => getReadiness(signal),
@@ -13,10 +16,16 @@ export function SystemHealth() {
       : () => (document.visibilityState === 'hidden' ? false : 60000),
   })
   const message = health.isPending
-    ? 'Checking API and database connection…'
+    ? t(
+        'Checking API and database connection…',
+        'Verbindung zu API und Datenbank wird geprüft…',
+      )
     : health.isError
-      ? health.error.message
-      : 'API and PostgreSQL are connected.'
+      ? errorMessage(health.error, language)
+      : t(
+          'API and PostgreSQL are connected.',
+          'API und PostgreSQL sind verbunden.',
+        )
   return (
     <div className="relative">
       <span
@@ -28,21 +37,27 @@ export function SystemHealth() {
         {message}
       </span>
       <details className="health-details">
-        <summary>
+        <summary title={message}>
+          <Activity
+            size={20}
+            className={`health-icon ${health.isError ? 'bad' : ''}`}
+          />
           <span
             className={`health-dot ${health.isError ? 'bad' : health.isPending ? 'checking' : ''}`}
           />
           <span>
             {health.isError
-              ? 'Connection issue'
+              ? t('Connection issue', 'Verbindungsproblem')
               : health.isPending
-                ? 'Connecting'
-                : 'Systems operational'}
+                ? t('Connecting', 'Verbindungsaufbau')
+                : t('Systems operational', 'Systeme verfügbar')}
           </span>
           <ChevronDown size={12} />
         </summary>
         <div className="health-popover">
-          <h2 className="font-semibold text-sm">Application connection</h2>
+          <h2 className="font-semibold text-sm">
+            {t('Application connection', 'Systemverbindung')}
+          </h2>
           <p className="mt-2 text-sm text-slate-500">{message}</p>
           <Button
             variant="outline"
@@ -55,7 +70,9 @@ export function SystemHealth() {
               size={14}
               className={health.isFetching ? 'animate-spin' : ''}
             />
-            {health.isFetching ? 'Checking…' : 'Check connection'}
+            {health.isFetching
+              ? t('Checking…', 'Prüfung läuft…')
+              : t('Check connection', 'Verbindung prüfen')}
           </Button>
         </div>
       </details>

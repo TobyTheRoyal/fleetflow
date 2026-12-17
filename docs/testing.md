@@ -53,6 +53,8 @@ npm run generate:api
 
 ## Browser tests
 
+`languages.spec.ts` checks Austrian German on first visit, explicit language selection, keyboard search, cross-tab updates, draft retention and accessible mobile navigation. The local HTTPS rehearsal also checks switching from German to English before entering a demo. Keep API values and test fixture text independent of the display language.
+
 ```sh
 cd frontend
 npx playwright install --with-deps chromium firefox webkit

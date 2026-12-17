@@ -2,6 +2,8 @@ import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { InsightsPage } from './InsightsPage'
+import { setLanguage } from '@/lib/i18n'
+import { germanStatement, germanSummary } from './messages'
 import { renderPage } from '@/test/render'
 import { json, mockApi } from '@/test/http'
 import { page } from '@/test/fixtures'
@@ -78,7 +80,10 @@ const analysis = {
   ],
   budget: { ...budget, userRemaining: 2, globalRemaining: 19 },
 }
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  setLanguage('en')
+})
 function handler(path: string) {
   return json(
     path.endsWith('/summary')
@@ -285,4 +290,125 @@ it('shows loading skeletons while API requests are pending', () => {
   mockApi(() => new Promise(() => {}))
   renderPage(<InsightsPage />, '/insights')
   expect(screen.getAllByLabelText('Loading data').length).toBeGreaterThan(0)
+})
+
+it('switches languages without losing open evidence, refetching or generating again', async () => {
+  const fact =
+    'The shipment is recorded as in transit after its delivery deadline.'
+  const selectedAction =
+    'Contact the responsible dispatcher to confirm the current situation; the cause is unknown.'
+  const originalSummary =
+    'The analysis sample contains 1 verified finding for shipments recorded in transit past their deadlines. The analysis sample contains 2 verified findings for delivery deadlines within the next 24 hours. Delay causes and arrival times are unknown.'
+  const calls = mockApi((path) => {
+    if (path.endsWith('/ai-analysis'))
+      return json({
+        ...analysis,
+        summary: originalSummary,
+        recommendations: [
+          {
+            ...analysis.recommendations[0],
+            verifiedExplanation: fact,
+            suggestedAction: selectedAction,
+          },
+        ],
+      })
+    if (path.includes('/insights?'))
+      return json(
+        page([
+          {
+            ...finding,
+            explanation: fact,
+            recommendedAction:
+              'Verify actual progress with the dispatcher before recording any operational change.',
+          },
+        ]),
+      )
+    return handler(path)
+  })
+  renderPage(<InsightsPage />, '/insights')
+  await userEvent.click(await screen.findByText('Supporting evidence'))
+  const generate = screen.getByRole('button', { name: 'Generate AI Analysis' })
+  await waitFor(() => expect(generate).toBeEnabled())
+  await userEvent.click(generate)
+  expect(await screen.findByText(originalSummary)).toBeVisible()
+  const before = calls.mock.calls.length
+  act(() => setLanguage('de'))
+  expect(screen.getByRole('heading', { name: 'KI-Einblicke' })).toBeVisible()
+  expect(screen.getByText('Unterwegs · Version 3')).toBeVisible()
+  expect(
+    screen.getByText(/1 geprüften Hinweis auf überfällige Sendungen/),
+  ).toHaveTextContent(
+    '2 geprüfte Hinweise auf Liefertermine in den nächsten 24 Stunden.',
+  )
+  expect(
+    screen.getByText(/Fragen Sie bei der zuständigen Disposition nach/),
+  ).toBeVisible()
+  expect(screen.getByText(/Klären Sie den aktuellen Stand/)).toBeVisible()
+  expect(
+    screen.getByRole('group', { name: 'Tägliches KI-Kontingent' }),
+  ).toHaveTextContent('3 von 3')
+  expect(
+    screen.getByRole('link', { name: /FF-2026-000001 Sendungsdetails/ }),
+  ).toHaveAttribute('href', '/shipments/' + id)
+  act(() => setLanguage('en'))
+  expect(screen.getByText(originalSummary)).toBeVisible()
+  expect(calls).toHaveBeenCalledTimes(before)
+})
+
+it('explains unavailable AI in German while keeping evidence accessible', async () => {
+  setLanguage('de')
+  mockApi((path) =>
+    path.endsWith('/ai-availability')
+      ? json({
+          ...available,
+          canGenerate: false,
+          code: 'ai_disabled',
+          explanation: 'External AI is disabled.',
+        })
+      : handler(path),
+  )
+  renderPage(<InsightsPage />, '/insights')
+  expect(
+    await screen.findByText(/Die externe KI ist ausgeschaltet/),
+  ).toBeVisible()
+  expect(
+    screen.getByRole('button', { name: 'KI-Analyse starten' }),
+  ).toBeDisabled()
+  await userEvent.click(await screen.findByText('Datengrundlage'))
+  expect(screen.getByText('Unterwegs · Version 3')).toBeVisible()
+})
+
+it('does not reinterpret unfamiliar server messages or partial summary matches', () => {
+  const unknown =
+    'The analysis sample contains 3 verified findings for an unknown category. Delay causes and arrival times are unknown.'
+  expect(germanSummary(unknown)).toBe(unknown)
+  expect(germanStatement('FF-2026-000001')).toBe('FF-2026-000001')
+})
+
+it('relocalizes a quota error without another provider attempt', async () => {
+  const calls = mockApi((path) =>
+    path.endsWith('/ai-analysis')
+      ? json(
+          {
+            code: 'ai_user_budget_exhausted',
+            detail: 'Your UTC daily AI allowance is exhausted.',
+          },
+          429,
+        )
+      : handler(path),
+  )
+  renderPage(<InsightsPage />, '/insights')
+  const button = screen.getByRole('button', { name: 'Generate AI Analysis' })
+  await waitFor(() => expect(button).toBeEnabled())
+  await userEvent.click(button)
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Your UTC daily AI allowance is exhausted.',
+  )
+  act(() => setLanguage('de'))
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'Ihr persönliches Tageskontingent ist aufgebraucht.',
+  )
+  expect(
+    calls.mock.calls.filter(([url]) => url.endsWith('/ai-analysis')),
+  ).toHaveLength(1)
 })

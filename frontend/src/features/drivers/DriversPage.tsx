@@ -1,3 +1,4 @@
+import { useI18n } from '@/lib/i18n'
 import { ResourcePage } from '@/components/shared/ResourcePage'
 import { ResourceForm } from '@/components/shared/ResourceForm'
 import { Field } from '@/components/shared/Field'
@@ -9,27 +10,39 @@ const validation = z.object({
     .string()
     .trim()
     .min(1, 'Employee number is required.')
-    .max(40),
-  firstName: z.string().trim().min(1, 'First name is required.').max(100),
-  lastName: z.string().trim().min(1, 'Last name is required.').max(100),
+    .max(40, 'Use at most 40 characters.'),
+  firstName: z
+    .string()
+    .trim()
+    .min(1, 'First name is required.')
+    .max(100, 'Use at most 100 characters.'),
+  lastName: z
+    .string()
+    .trim()
+    .min(1, 'Last name is required.')
+    .max(100, 'Use at most 100 characters.'),
   active: z.boolean(),
-  licenseCategory: z.string().trim().max(30),
+  licenseCategory: z.string().trim().max(30, 'Use at most 30 characters.'),
 })
 export function DriversPage() {
+  const { t } = useI18n()
   return (
     <ResourcePage
       resource="drivers"
-      title="Drivers"
-      singular="driver"
-      description="Manage your driving team and dispatch eligibility."
+      title={t('Drivers', 'Fahrer')}
+      singular={t('driver', 'Fahrer')}
+      description={t(
+        'Manage your driving team and dispatch eligibility.',
+        'Verwalten Sie Ihr Fahrerteam und legen Sie fest, wer für neue Aufträge verfügbar ist.',
+      )}
       schema={driverSchema}
       editable
       columns={[
         {
-          label: 'Driver',
+          label: t('Driver', 'Fahrer'),
           render: (d) => (
             <div className="person-cell">
-              <span className="person-initials">
+              <span className="person-initials" aria-hidden="true">
                 {d.firstName[0]}
                 {d.lastName[0]}
               </span>
@@ -40,10 +53,13 @@ export function DriversPage() {
           ),
         },
         {
-          label: 'Employee number',
+          label: t('Employee number', 'Personalnummer'),
           render: (d) => <span className="mono">{d.employeeNumber}</span>,
         },
-        { label: 'Licence category', render: (d) => d.licenseCategory || '—' },
+        {
+          label: t('Licence category', 'Führerscheinklasse'),
+          render: (d) => d.licenseCategory || '—',
+        },
         {
           label: 'Status',
           render: (d) => (
@@ -88,7 +104,7 @@ export function DriversPage() {
           {({ register, formState: { errors } }) => (
             <>
               <Field
-                label="Employee number"
+                label={t('Employee number', 'Personalnummer')}
                 error={errors.employeeNumber?.message}
               >
                 <input
@@ -97,15 +113,21 @@ export function DriversPage() {
                   {...register('employeeNumber')}
                 />
               </Field>
-              <div className="grid grid-cols-2 gap-4">
-                <Field label="First name" error={errors.firstName?.message}>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field
+                  label={t('First name', 'Vorname')}
+                  error={errors.firstName?.message}
+                >
                   <input
                     className="control"
                     maxLength={100}
                     {...register('firstName')}
                   />
                 </Field>
-                <Field label="Last name" error={errors.lastName?.message}>
+                <Field
+                  label={t('Last name', 'Nachname')}
+                  error={errors.lastName?.message}
+                >
                   <input
                     className="control"
                     maxLength={100}
@@ -114,7 +136,10 @@ export function DriversPage() {
                 </Field>
               </div>
               <Field
-                label="Licence category (optional)"
+                label={t(
+                  'Licence category (optional)',
+                  'Führerscheinklasse (optional)',
+                )}
                 error={errors.licenseCategory?.message}
               >
                 <input
@@ -126,10 +151,12 @@ export function DriversPage() {
               <label className="checkbox-field">
                 <input type="checkbox" {...register('active')} />
                 <span>
-                  <strong>Active driver</strong>
+                  <strong>{t('Active driver', 'Aktiver Fahrer')}</strong>
                   <span>
-                    Eligible for new assignments. Existing reservations may
-                    prevent deactivation.
+                    {t(
+                      'Eligible for new assignments. Existing reservations may prevent deactivation.',
+                      'Kann neue Aufträge übernehmen. Bei laufenden Aufträgen ist eine Deaktivierung unter Umständen nicht möglich.',
+                    )}
                   </span>
                 </span>
               </label>

@@ -1,3 +1,4 @@
+import { useI18n } from '@/lib/i18n'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import { useRef, type ReactNode, type RefObject } from 'react'
@@ -9,6 +10,7 @@ export function Dialog({
   children,
   busy = false,
   wide = false,
+  dismissible = true,
   returnFocusTo,
 }: {
   open: boolean
@@ -18,14 +20,16 @@ export function Dialog({
   children: ReactNode
   busy?: boolean
   wide?: boolean
+  dismissible?: boolean
   returnFocusTo?: RefObject<HTMLElement | null>
 }) {
+  const { t } = useI18n()
   const returnFocus = useRef<HTMLElement | null>(null)
   return (
     <DialogPrimitive.Root
       open={open}
       onOpenChange={(value) => {
-        if (!busy) onOpenChange(value)
+        if (!busy && (value || dismissible)) onOpenChange(value)
       }}
     >
       <DialogPrimitive.Portal>
@@ -52,10 +56,10 @@ export function Dialog({
           }}
           className={`dialog-content ${wide ? 'dialog-wide' : ''}`}
           onInteractOutside={(event) => {
-            if (busy) event.preventDefault()
+            if (busy || !dismissible) event.preventDefault()
           }}
           onEscapeKeyDown={(event) => {
-            if (busy) event.preventDefault()
+            if (busy || !dismissible) event.preventDefault()
           }}
         >
           <div className="dialog-heading">
@@ -67,13 +71,15 @@ export function Dialog({
                 {description}
               </DialogPrimitive.Description>
             </div>
-            <DialogPrimitive.Close
-              className="icon-button shrink-0"
-              disabled={busy}
-              aria-label="Close dialog"
-            >
-              <X size={18} />
-            </DialogPrimitive.Close>
+            {dismissible && (
+              <DialogPrimitive.Close
+                className="icon-button shrink-0"
+                disabled={busy}
+                aria-label={t('Close dialog', 'Dialog schließen')}
+              >
+                <X size={18} />
+              </DialogPrimitive.Close>
+            )}
           </div>
           {children}
         </DialogPrimitive.Content>

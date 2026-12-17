@@ -1,5 +1,8 @@
+import { errorMessage } from '@/lib/messages'
+import { useI18n } from '@/lib/i18n'
+import { useAvailabilityLabels } from '@/lib/status'
 import { useState, type RefObject } from 'react'
-import { useForm } from 'react-hook-form'
+import { useController, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -29,6 +32,8 @@ export function AssignmentDialog({
   close: () => void
   returnFocusTo?: RefObject<HTMLElement | null>
 }) {
+  const { t, language } = useI18n()
+  const availability = useAvailabilityLabels()
   const drivers = useDriverOptions()
   const vehicles = useVehicleOptions()
   const mutation = useShipmentWrite(shipment.id)
@@ -42,6 +47,13 @@ export function AssignmentDialog({
       vehicleId: shipment.assignedVehicleId ?? '',
     },
   })
+  // Keep the visible selection when a temporary option is replaced by the
+  // loaded record. A native uncontrolled select can fall back to the first row.
+  const driverField = useController({ control: form.control, name: 'driverId' })
+  const vehicleField = useController({
+    control: form.control,
+    name: 'vehicleId',
+  })
   const driverOptions = drivers.data?.pages.flatMap((p) => p.items) ?? []
   const vehicleOptions = vehicles.data?.pages.flatMap((p) => p.items) ?? []
   const stale = failure instanceof ApiError && failure.code === 'stale_version'
@@ -54,11 +66,7 @@ export function AssignmentDialog({
       )
       close()
     } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : 'Could not reload the shipment. Try again.',
-      )
+      toast.error(errorMessage(error, language))
     } finally {
       setRefreshing(false)
     }
@@ -71,7 +79,7 @@ export function AssignmentDialog({
         action: 'assign',
         body: { ...values, version: shipment.version },
       })
-      toast.success('Assignment saved')
+      toast.success(t('Assignment saved', 'Zuweisung gespeichert'))
       close()
     } catch (error) {
       setFailure(error)
@@ -84,8 +92,8 @@ export function AssignmentDialog({
       onOpenChange={(open) => {
         if (!open) close()
       }}
-      title="Assign driver & vehicle"
-      description={`${shipment.shipmentNumber} · ${kilograms(shipment.weightKg)} · version ${shipment.version}`}
+      title={t('Assign driver & vehicle', 'Fahrer und Fahrzeug zuweisen')}
+      description={`${shipment.shipmentNumber} · ${kilograms(shipment.weightKg)} · ${t('version', 'Version')} ${shipment.version}`}
       busy={mutation.isPending}
     >
       <form noValidate onSubmit={submit} className="dialog-body space-y-5">
@@ -94,17 +102,24 @@ export function AssignmentDialog({
         ) : failure ? (
           <ErrorNotice error={failure} />
         ) : null}
-        <Field label="Driver" error={form.formState.errors.driverId?.message}>
-          <select className="control" {...form.register('driverId')}>
+        <Field
+          label={t('Driver', 'Fahrer')}
+          error={form.formState.errors.driverId?.message}
+        >
+          <select className="control" {...driverField.field}>
             <option value="">
-              {drivers.isPending ? 'Loading drivers…' : 'Select a driver'}
+              {drivers.isPending
+                ? t('Loading drivers…', 'Fahrer werden geladen…')
+                : t('Select a driver', 'Fahrer auswählen')}
             </option>
             {shipment.assignedDriverId &&
               !driverOptions.some(
                 (d) => d.id === shipment.assignedDriverId,
               ) && (
                 <option value={shipment.assignedDriverId}>
-                  {shipment.assignedDriverName ?? 'Current driver'} (current)
+                  {shipment.assignedDriverName ??
+                    t('Current driver', 'Bisheriger Fahrer')}{' '}
+                  {t('(current)', '(aktuell)')}
                 </option>
               )}
             {driverOptions.map((driver) => (
@@ -114,7 +129,7 @@ export function AssignmentDialog({
                 disabled={!driver.active}
               >
                 {driver.firstName} {driver.lastName} · {driver.employeeNumber}
-                {!driver.active ? ' · Inactive' : ''}
+                {!driver.active ? ` · ${availability.Inactive}` : ''}
               </option>
             ))}
           </select>
@@ -126,7 +141,7 @@ export function AssignmentDialog({
             disabled={drivers.isFetchingNextPage}
             onClick={() => void drivers.fetchNextPage()}
           >
-            Load more drivers
+            {t('Load more drivers', 'Weitere Fahrer laden')}
           </button>
         )}
         {drivers.isError && (
@@ -135,18 +150,24 @@ export function AssignmentDialog({
             retry={() => void drivers.refetch()}
           />
         )}
-        <Field label="Vehicle" error={form.formState.errors.vehicleId?.message}>
-          <select className="control" {...form.register('vehicleId')}>
+        <Field
+          label={t('Vehicle', 'Fahrzeug')}
+          error={form.formState.errors.vehicleId?.message}
+        >
+          <select className="control" {...vehicleField.field}>
             <option value="">
-              {vehicles.isPending ? 'Loading vehicles…' : 'Select a vehicle'}
+              {vehicles.isPending
+                ? t('Loading vehicles…', 'Fahrzeuge werden geladen…')
+                : t('Select a vehicle', 'Fahrzeug auswählen')}
             </option>
             {shipment.assignedVehicleId &&
               !vehicleOptions.some(
                 (v) => v.id === shipment.assignedVehicleId,
               ) && (
                 <option value={shipment.assignedVehicleId}>
-                  {shipment.assignedVehiclePlateNumber ?? 'Current vehicle'}{' '}
-                  (current)
+                  {shipment.assignedVehiclePlateNumber ??
+                    t('Current vehicle', 'Bisheriges Fahrzeug')}{' '}
+                  {t('(current)', '(aktuell)')}
                 </option>
               )}
             {vehicleOptions.map((vehicle) => (
@@ -159,9 +180,9 @@ export function AssignmentDialog({
                 }
               >
                 {vehicle.plateNumber} · {kilograms(vehicle.maxPayloadKg)} ·{' '}
-                {vehicle.status}
+                {availability[vehicle.status]}
                 {vehicle.maxPayloadKg < shipment.weightKg
-                  ? ' · Insufficient payload'
+                  ? t(' · Insufficient payload', ' · Nutzlast zu gering')
                   : ''}
               </option>
             ))}
@@ -174,7 +195,7 @@ export function AssignmentDialog({
             disabled={vehicles.isFetchingNextPage}
             onClick={() => void vehicles.fetchNextPage()}
           >
-            Load more vehicles
+            {t('Load more vehicles', 'Weitere Fahrzeuge laden')}
           </button>
         )}
         {vehicles.isError && (
@@ -184,9 +205,10 @@ export function AssignmentDialog({
           />
         )}
         <div className="info-note">
-          Only active drivers and available vehicles with enough payload can be
-          selected. Scheduled reservations are checked by the server when you
-          submit. Choose another resource if a conflict is reported.
+          {t(
+            'Only active drivers and available vehicles with enough payload can be selected. Scheduled reservations are checked by the server when you submit. Choose another resource if a conflict is reported.',
+            'Nur aktive Fahrer und verfügbare Fahrzeuge mit ausreichender Nutzlast sind auswählbar. Beim Speichern prüft FleetFlow die Reservierungen. Wählen Sie bei einer Überschneidung einen anderen Fahrer oder ein anderes Fahrzeug.',
+          )}
         </div>
         <div className="dialog-actions">
           <Button
@@ -194,7 +216,7 @@ export function AssignmentDialog({
             onClick={close}
             disabled={mutation.isPending}
           >
-            Cancel
+            {t('Cancel', 'Abbrechen')}
           </Button>
           <Button
             type="submit"
@@ -206,7 +228,9 @@ export function AssignmentDialog({
               vehicles.isPending
             }
           >
-            {mutation.isPending ? 'Saving…' : 'Save assignment'}
+            {mutation.isPending
+              ? t('Saving…', 'Wird gespeichert…')
+              : t('Save assignment', 'Zuweisung speichern')}
           </Button>
         </div>
       </form>

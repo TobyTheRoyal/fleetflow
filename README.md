@@ -22,6 +22,7 @@ The emphasis is on engineering behind a usable product: backend-enforced busines
 - Progress a shipment through its lifecycle or cancel it where allowed.
 - Review persisted events, actual pickup/delivery timestamps and shipment versions.
 - Create customers and create/edit drivers and vehicles.
+- Choose **DE** or **EN** at sign-in, on the demo page or in the workspace. Switching languages keeps current filters and unsaved form entries intact.
 - Use the responsive interface with keyboard navigation, accessible dialogs and actionable conflict/error states.
 
 All application data comes from the REST API. There are no production-UI mock datasets, fabricated KPIs, GPS tracking or AI predictions.
@@ -37,7 +38,9 @@ Captured from the actual application against a fresh, isolated PostgreSQL databa
 ![Shipment detail with dispatch assignment, schedule and persisted event timeline](docs/screenshots/shipment-detail.png)
 
 <details>
-<summary>Fleet directory and mobile layout</summary>
+<summary>German dashboard, fleet directory and mobile layout</summary>
+
+![FleetFlow dashboard in German with localized dates and shipment statuses](docs/screenshots/dashboard-de.png)
 
 ![Vehicle directory with real payload and availability data](docs/screenshots/vehicles.png)
 
@@ -84,6 +87,8 @@ FleetFlow is a **modular monolith**. One API and one database keep transactions,
 - **Application** orchestrates use cases through focused persistence/query boundaries and `TimeProvider`.
 - **Infrastructure** implements EF mappings, SQL projections, PostgreSQL transactions, resource locks, migration and development seeding.
 - **API** handles HTTP binding, dedicated DTOs, validation, ProblemDetails and dependency injection. EF entities are never serialized as API contracts.
+
+FleetFlow uses the browser language on first visit (German for `de-*` or `de`, English otherwise). An explicit selection stores only the language code under `fleetflow.language` and also updates other tabs. Dates and numbers use Austrian German or British English conventions. Customer names, addresses, free text and the original audit data stay unchanged. Fonts and illustrations are served locally.
 
 The frontend is organized into dashboard, shipments, customers, drivers, vehicles, authentication, demo, realtime and insights features. TanStack Query owns server state; local React state holds dialogs and deliberate edit snapshots. OpenAPI-generated types provide compile-time contracts and Zod checks responses at runtime.
 
@@ -250,7 +255,7 @@ The API returns safe ProblemDetails, avoids unfiltered unexpected-exception logs
 
 Before public deployment: verify the actual HTTPS/proxy/host settings, external certificate backups, restricted roles, free account settings, privacy notice, operational log retention and recovery rehearsal. Public demo mode exposes no administrator; normal-mode administrators still need an appropriate recovery/MFA strategy before any future non-demo production use. Audit results are time-specific, not proof of absence of vulnerabilities. [Security review and threat model](docs/security.md) · [Identity architecture and limitations](docs/authentication.md)
 
-Other boundaries: English UI and fixed Vienna display timezone; offset pagination can shift under concurrent writes; master records use existing last-write-wins update semantics; license category is informational; no multi-shipment trips, GPS, pricing, invoicing or export APIs. Ambiguous write failures require checking the record/list before retrying; create requests do not yet have idempotency keys.
+Other boundaries: German and English UI with a fixed Vienna display timezone; offset pagination can shift under concurrent writes; master records use existing last-write-wins update semantics; license category is informational; no multi-shipment trips, GPS, pricing, invoicing or export APIs. Ambiguous write failures require checking the record/list before retrying; create requests do not yet have idempotency keys.
 
 ## Roadmap
 

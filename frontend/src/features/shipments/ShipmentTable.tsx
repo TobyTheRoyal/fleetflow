@@ -1,8 +1,10 @@
+import { useI18n } from '@/lib/i18n'
+import './shipment-table.css'
 import { Link } from 'react-router-dom'
 import { ArrowRight, AlertTriangle } from 'lucide-react'
 import type { Shipment } from '@/types/api'
 import { StatusBadge } from '@/components/shared/StatusBadge'
-import { formatDate, isOverdue, kilograms } from '@/lib/dates'
+import { formatDate, isOverdue, kilograms, number } from '@/lib/dates'
 export function ShipmentTable({
   shipments,
   compact = false,
@@ -12,41 +14,62 @@ export function ShipmentTable({
   compact?: boolean
   asOf?: string
 }) {
+  const { t } = useI18n()
+  const deliveryLabel = t('Delivery deadline', 'Lieferfrist')
+  const assignmentLabel = t('Assignment', 'Zuweisung')
   return (
     <div
-      className="table-scroll"
+      className="table-scroll shipment-list"
       tabIndex={0}
       role="region"
-      aria-label="Shipments table"
+      aria-label={t('Shipments table', 'Sendungstabelle')}
     >
       <table
+        role="table"
         className={`data-table shipment-table ${compact ? 'compact-table' : ''}`}
       >
         <caption className="sr-only">
-          Shipments · times in Europe/Vienna
+          {t(
+            'Shipments · times in Europe/Vienna',
+            'Sendungen · Zeiten in Europe/Vienna',
+          )}
         </caption>
-        <thead>
-          <tr>
-            <th>Shipment</th>
-            <th>Customer</th>
-            <th>Route</th>
-            <th>Status</th>
-            <th>Delivery deadline</th>
-            {!compact && <th>Assignment</th>}
-            <th>
-              <span className="sr-only">Open</span>
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">
+              {t('Shipment', 'Sendung')}
+            </th>
+            <th role="columnheader" scope="col">
+              {t('Customer', 'Kunde')}
+            </th>
+            <th role="columnheader" scope="col">
+              Route
+            </th>
+            <th role="columnheader" scope="col">
+              Status
+            </th>
+            <th role="columnheader" scope="col">
+              {deliveryLabel}
+            </th>
+            {!compact && (
+              <th role="columnheader" scope="col">
+                {assignmentLabel}
+              </th>
+            )}
+            <th role="columnheader" scope="col">
+              <span className="sr-only">{t('Open', 'Öffnen')}</span>
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {shipments.map((shipment) => {
             const overdue = isOverdue(
               shipment,
               asOf ? Date.parse(asOf) : undefined,
             )
             return (
-              <tr key={shipment.id}>
-                <td>
+              <tr role="row" key={shipment.id}>
+                <td role="cell" className="shipment-reference-cell">
                   <Link
                     className="shipment-reference"
                     to={`/shipments/${shipment.id}`}
@@ -54,69 +77,99 @@ export function ShipmentTable({
                     {shipment.shipmentNumber}
                   </Link>
                   <div className="cell-secondary">
-                    {kilograms(shipment.weightKg)} · {shipment.palletCount}{' '}
-                    pallets
+                    {kilograms(shipment.weightKg)} ·{' '}
+                    {number.format(shipment.palletCount)}{' '}
+                    {shipment.palletCount === 1
+                      ? t('pallet', 'Palette')
+                      : t('pallets', 'Paletten')}
                   </div>
                 </td>
-                <td>
+                <td role="cell" className="shipment-customer-cell">
                   <span className="cell-primary">
                     {shipment.customerName ??
-                      'Customer details available in shipment'}
+                      t(
+                        'Customer details available in shipment',
+                        'Kundendetails in der Sendung',
+                      )}
                   </span>
                 </td>
-                <td>
+                <td role="cell" className="shipment-route-cell">
                   <div className="route-cell">
-                    <span>{shipment.origin.city}</span>
-                    <ArrowRight size={13} />
-                    <span>{shipment.destination.city}</span>
-                  </div>
-                  <div className="cell-secondary">
-                    {shipment.origin.countryCode} to{' '}
-                    {shipment.destination.countryCode}
+                    <span>
+                      <span className="sr-only">{t('From', 'Von')} </span>
+                      {shipment.origin.city}
+                      <span className="cell-secondary">
+                        {shipment.origin.countryCode}
+                      </span>
+                    </span>
+                    <ArrowRight size={16} aria-hidden="true" />
+                    <span>
+                      <span className="sr-only">{t('To', 'Nach')} </span>
+                      {shipment.destination.city}
+                      <span className="cell-secondary">
+                        {shipment.destination.countryCode}
+                      </span>
+                    </span>
                   </div>
                 </td>
-                <td>
+                <td role="cell" className="shipment-status-cell">
                   <StatusBadge status={shipment.status} />
                 </td>
-                <td>
+                <td role="cell" className="shipment-deadline-cell">
+                  <span className="card-field" aria-hidden="true">
+                    {deliveryLabel}
+                  </span>
                   <span className={overdue ? 'text-amber-700 font-medium' : ''}>
                     {formatDate(shipment.deliveryDeadlineUtc)}
                   </span>
                   {!compact && (
                     <span className="cell-secondary">
-                      Pickup: {formatDate(shipment.pickupWindowStartUtc)}
+                      {t('Pickup', 'Abholung')}:{' '}
+                      {formatDate(shipment.pickupWindowStartUtc)}
                     </span>
                   )}
                   {overdue && (
-                    <span className="cell-secondary text-amber-700 flex items-center gap-1">
+                    <span className="cell-secondary shipment-overdue text-amber-700">
                       <AlertTriangle size={12} />
-                      Overdue
+                      {t('Overdue', 'Überfällig')}
                     </span>
                   )}
                 </td>
                 {!compact && (
-                  <td>
+                  <td role="cell" className="shipment-assignment-cell">
+                    <span className="card-field" aria-hidden="true">
+                      {assignmentLabel}
+                    </span>
                     {shipment.assignedDriverId ? (
                       <>
                         <span className="cell-primary">
-                          {shipment.assignedDriverName ?? 'Assigned driver'}
+                          {shipment.assignedDriverName ??
+                            t('Assigned driver', 'Fahrer zugewiesen')}
                         </span>
                         <div className="cell-secondary">
                           {shipment.assignedVehiclePlateNumber ??
-                            'Assigned vehicle'}
+                            t('Assigned vehicle', 'Fahrzeug zugewiesen')}
                         </div>
                       </>
                     ) : (
-                      <span className="unassigned-label">Unassigned</span>
+                      <span className="unassigned-label">
+                        {t('Unassigned', 'Nicht zugewiesen')}
+                      </span>
                     )}
                   </td>
                 )}
-                <td>
+                <td role="cell" className="shipment-open-cell">
                   <Link
                     to={`/shipments/${shipment.id}`}
                     className="row-link"
-                    aria-label={`View ${shipment.shipmentNumber}`}
+                    aria-label={t(
+                      `View shipment ${shipment.shipmentNumber}`,
+                      `Sendung öffnen · ${shipment.shipmentNumber}`,
+                    )}
                   >
+                    <span className="card-action">
+                      {t('View shipment', 'Sendung öffnen')}
+                    </span>
                     <ArrowRight size={16} />
                   </Link>
                 </td>

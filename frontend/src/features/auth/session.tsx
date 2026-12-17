@@ -1,3 +1,4 @@
+import { useI18n } from '@/lib/i18n'
 import { useEffect, useState, Fragment, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Navigate, Outlet } from 'react-router-dom'
@@ -21,6 +22,7 @@ export function SessionProvider({
   children: ReactNode
   portfolioMode?: boolean
 }) {
+  const { t } = useI18n()
   const cache = useQueryClient()
   const [override, setUser] = useState<SessionUser | null | undefined>(
     undefined,
@@ -118,9 +120,13 @@ export function SessionProvider({
       {locked && user && (
         <Dialog
           open
+          dismissible={false}
           onOpenChange={() => {}}
-          title="Session expired"
-          description="Sign in again to continue. Unsaved form data stays in this tab for the same account."
+          title={t('Session expired', 'Sitzung abgelaufen')}
+          description={t(
+            'Sign in again to continue. Unsaved form data stays in this tab for the same account.',
+            'Melden Sie sich mit demselben Konto erneut an. Ihre bisherigen Eingaben bleiben in diesem Tab erhalten.',
+          )}
         >
           <div className="dialog-body">
             <LoginForm reauthenticate />
@@ -132,7 +138,10 @@ export function SessionProvider({
                 void logout().catch(() => {})
               }}
             >
-              Sign out and discard local edits
+              {t(
+                'Sign out and discard local edits',
+                'Abmelden und Eingaben verwerfen',
+              )}
             </Button>
           </div>
         </Dialog>
@@ -147,6 +156,7 @@ export function ProtectedRoute({
   write?: boolean
   admin?: boolean
 }) {
+  const { t } = useI18n()
   const session = useSession()
   const manage = useCanManage()
   if (!session.ready) return <Skeleton />
@@ -158,7 +168,10 @@ export function ProtectedRoute({
         <ErrorNotice
           error={
             new ApiError(
-              'Your role does not permit this page.',
+              t(
+                'Your role does not permit this page.',
+                'Mit Ihrer Rolle haben Sie keinen Zugriff auf diese Seite.',
+              ),
               403,
               'forbidden',
             )

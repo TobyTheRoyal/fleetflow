@@ -1,3 +1,4 @@
+import { useI18n } from '@/lib/i18n'
 import { QueryClientProvider } from '@tanstack/react-query'
 import type { PropsWithChildren } from 'react'
 import { BrowserRouter } from 'react-router-dom'
@@ -7,6 +8,7 @@ import { SessionProvider } from '@/features/auth/session'
 import { createQueryClient } from '@/lib/query-client'
 const queryClient = createQueryClient()
 export function AppProviders({ children }: PropsWithChildren) {
+  const { t } = useI18n()
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
@@ -18,7 +20,18 @@ export function AppProviders({ children }: PropsWithChildren) {
           )}
         </PortfolioBootstrap>
       </BrowserRouter>
-      <Toaster richColors closeButton position="bottom-right" />
+      <Toaster
+        containerAriaLabel={t('Notifications', 'Benachrichtigungen')}
+        toastOptions={{
+          closeButtonAriaLabel: t(
+            'Dismiss notification',
+            'Benachrichtigung schließen',
+          ),
+        }}
+        richColors
+        closeButton
+        position="bottom-right"
+      />
     </QueryClientProvider>
   )
 }
