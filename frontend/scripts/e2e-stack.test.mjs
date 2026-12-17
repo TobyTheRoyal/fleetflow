@@ -30,7 +30,11 @@ async function withFakeDocker(scenario, action) {
         database: process.env.POSTGRES_DB}) + '\\n');
       if (args.includes('ps') && args.includes('-aq') && process.env.FAKE_SCENARIO === 'existing')
         process.stdout.write('another-test-container');
-      if (args.includes('up')) process.exit(17);
+      if (args.includes('up')) {
+        process.stdout.write('error NU1902: Password=' + process.env.POSTGRES_PASSWORD);
+        process.stderr.write('error NU1903: example-private-value NU1902');
+        process.exit(17);
+      }
       if (args.includes('logs')) process.stdout.write('Password=' + process.env.POSTGRES_PASSWORD);
     `,
       { mode: 0o700 },
@@ -60,7 +64,16 @@ async function withFakeDocker(scenario, action) {
 
 test('failed startup keeps isolated configuration, redacts logs and cleans only its project', async () => {
   await withFakeDocker('failure', async (calls) => {
-    await assert.rejects(setup(), /while building and starting PostgreSQL\/API/)
+    await assert.rejects(setup(), (error) => {
+      assert.match(error.message, /while building and starting PostgreSQL\/API/)
+      assert.match(error.message, /NuGet reported NU1902, NU1903\./)
+      assert.equal(error.cause, undefined)
+      assert.doesNotMatch(
+        error.message,
+        /example-private-value|Password=|[a-f0-9]{48}/,
+      )
+      return true
+    })
     const recorded = calls()
     assert.ok(
       recorded.every(

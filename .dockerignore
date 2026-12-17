@@ -1,4 +1,5 @@
 **/.git
+**/.dotnet
 **/bin
 **/obj
 **/node_modules

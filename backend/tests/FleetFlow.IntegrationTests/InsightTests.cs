@@ -150,7 +150,7 @@ public sealed class InsightTests(PostgreSqlFixture postgres) : IClassFixture<Pos
     public async Task Successful_AI_is_bounded_cached_sanitized_and_never_mutates_business_data(int subMicrosecondTicks, bool advancingClock)
     {
         // Reproduce Linux's 100ns precision deterministically, even on a microsecond-resolution host.
-        clock.Now = new DateTimeOffset(2026, 11, 8, 22, 53, 13, TimeSpan.Zero).AddTicks(6482400 + subMicrosecondTicks);
+        clock.Now = clock.Now.AddTicks(subMicrosecondTicks);
         await Seed(ShipmentStatus.InTransit);
         if (advancingClock) clock.StepPerRead = TimeSpan.FromMilliseconds(17);
         var before = await Db(async db => (await db.Shipments.Select(s => new { s.Id, s.Version, s.Status }).SingleAsync(Token), await db.ShipmentEvents.CountAsync(Token)));
@@ -429,7 +429,8 @@ public sealed class InsightTests(PostgreSqlFixture postgres) : IClassFixture<Pos
     private sealed record InsightPage(OperationalFinding[] Items, int Page, int PageSize, int TotalCount, int TotalPages);
     private sealed class Clock : TimeProvider
     {
-        public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
+        // Anchor login, the seven-day approval check and precision cases to the same test instant.
+        public DateTimeOffset Now { get; set; } = new DateTimeOffset(2026, 11, 8, 22, 53, 13, TimeSpan.Zero).AddTicks(6482400);
         public TimeSpan StepPerRead { get; set; }
         public override DateTimeOffset GetUtcNow()
         {

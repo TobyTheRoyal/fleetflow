@@ -7,7 +7,7 @@ FleetFlow runs as a documented split: PostgreSQL and ASP.NET Core in Docker, Vit
 - Docker Desktop (macOS/Windows with WSL2) or Docker Engine/Compose v2 on Linux, running Linux containers.
 - Node 24.22.2 from `.nvmrc` and npm. `nvm install && nvm use` selects it where nvm is installed.
 - POSIX shell and OpenSSL. Python 3 is used by audit/coverage helpers.
-- .NET SDK 10.0.403 for host C# development/tests, pinned by `global.json`.
+- .NET SDK 10.0.405 with ASP.NET Core 10.0.16 or a later servicing patch in the same SDK feature band. `global.json` checks the installed SDK first, then an optional repository-local `.dotnet/` installation. When using that fallback, run `export DOTNET_ROOT="$PWD/.dotnet" && export PATH="$DOTNET_ROOT:$PATH"` from the repository root before starting tools or apps. Check `dotnet --list-runtimes` to confirm the patched runtime is active.
 - Package/image/browser installation requires network access and trusted certificates. Do not bypass TLS verification to fix a proxy/certificate problem.
 
 macOS Apple Silicon is locally verified. GitHub Actions targets Ubuntu 24.04; the M4.1 hosted baseline was reported green; the M5a changes still require a new hosted run. For Windows use WSL2 and enable Docker integration; native PowerShell equivalents are not currently supplied.

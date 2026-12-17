@@ -11,6 +11,26 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { parseEnv } from 'node:util'
+
+// Build failures can precede container logs. Only expose NuGet error codes,
+// never Docker output, which may contain connection strings or credentials.
+function restoreDiagnostic(error: unknown) {
+  if (!(error instanceof Error)) return ''
+  const output = [
+    'stdout' in error ? error.stdout : '',
+    'stderr' in error ? error.stderr : '',
+  ].join('\n')
+  const codes = [...new Set(output.match(/\bNU\d{4}\b/g))]
+  return codes.length ? ` NuGet reported ${codes.join(', ')}.` : ''
+}
+
+function safeSetupError(stage: string, error: unknown) {
+  // The original exception includes raw process output. Never attach it as a cause.
+  return new Error(
+    `E2E stack setup failed while ${stage}.${restoreDiagnostic(error)} Check Docker, an existing fleetflow-e2e project and ports 5180/5434. CI diagnostics: test-results/stack.log.`,
+  )
+}
+
 export function compose(...args: string[]) {
   const file = process.env.FLEETFLOW_E2E_ENV
   if (!file) throw new Error('Isolated E2E stack was not initialized.')
@@ -186,16 +206,13 @@ DEMO_VIEWER_PASSWORD=${demoPasswords.Viewer}
         rmSync(dir, { recursive: true, force: true })
       }
     }
-  } catch {
+  } catch (error) {
     diagnostics()
     try {
       if (ownsStack) compose('down', '--volumes', '--remove-orphans')
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
-    // Do not attach raw Docker output: it can contain generated connection credentials.
-    throw new Error(
-      `E2E stack setup failed while ${stage}. Check Docker, an existing fleetflow-e2e project and ports 5180/5434. CI diagnostics: test-results/stack.log.`,
-    )
+    throw safeSetupError(stage, error)
   }
 }

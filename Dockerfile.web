@@ -7,14 +7,14 @@ COPY frontend/ ./
 ENV VITE_API_BASE_URL=""
 RUN npm run build
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0.403 AS backend
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS backend
 WORKDIR /src
 COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY backend/src/ backend/src/
 RUN dotnet restore backend/src/FleetFlow.Api/FleetFlow.Api.csproj --locked-mode
 RUN dotnet publish backend/src/FleetFlow.Api/FleetFlow.Api.csproj -c Release --no-restore -o /app/publish /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.14
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16
 WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=8080 SERVE_SPA=true AI_ENABLED=false
 COPY --from=backend /app/publish ./

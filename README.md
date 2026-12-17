@@ -136,7 +136,7 @@ This is a deliberately documented MVP simplification: multiple orders on one tri
 
 ## Run locally
 
-Prerequisites: Docker Desktop/Engine with Compose v2, Node **24.22.2**, npm, a POSIX shell and OpenSSL. Install .NET SDK **10.0.403** for backend development/tests, and Python 3 for audit/report helpers. macOS Apple Silicon is verified; Linux is the configured CI target. Windows users should use WSL2 with Docker integration; native Windows setup is not verified.
+Prerequisites: Docker Desktop/Engine with Compose v2, Node **24.22.2**, npm, a POSIX shell and OpenSSL. Install .NET SDK **10.0.405** for backend development/tests, and Python 3 for audit/report helpers. macOS Apple Silicon is verified; Linux is the configured CI target. Windows users should use WSL2 with Docker integration; native Windows setup is not verified.
 
 From a clone of this repository:
 
